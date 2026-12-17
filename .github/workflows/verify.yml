@@ -31,3 +31,5 @@ jobs:
         if: hashFiles('template.yaml') != ''
       - run: sam validate --lint --region ap-south-1 && sam build
         if: hashFiles('template.yaml') != ''
+      - run: npx playwright install chromium --only-shell && npm test
+        working-directory: web

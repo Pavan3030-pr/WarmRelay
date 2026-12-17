@@ -1,0 +1,30 @@
+:root{font:16px/1.5 system-ui,sans-serif;color:#2c2635;background:#f8f5ed;--ink:#443452;--line:#d6cec0}
+*{box-sizing:border-box}
+header,main{padding:0 max(5vw,calc(50% - 540px))}
+header,.title,article,strong,form,.actions,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.title,article{justify-content:space-between}
+header{padding-block:18px;border-bottom:1px solid var(--line)}
+strong{font-size:23px;letter-spacing:-1px;gap:7px}
+small{letter-spacing:.16em;font-size:12px;font-weight:700;color:#944220}
+main{padding-block:48px 80px}
+h1{font:500 clamp(34px,5vw,62px)/1.15 Georgia,serif;letter-spacing:-.04em;margin:10px 0}
+h2{font-size:19px;letter-spacing:-.03em;margin:36px 0 14px}
+nav{border-bottom:1px solid var(--line);gap:24px}
+nav button,.quiet{background:transparent;color:var(--ink);padding-inline:0;border-radius:0}
+nav button[aria-pressed=true]{box-shadow:inset 0 -3px #ae4f25}
+button,input,select{padding:10px 14px;font:inherit;border:1px solid #a8a197;border-radius:6px;min-height:46px;max-width:100%;color:inherit;background:#fffdf7}
+input[type=number]{width:105px}
+button{background:var(--ink);color:white;font-weight:600;border:0;cursor:pointer}
+button:hover{background:#664a70;color:white}
+button:disabled{opacity:.6;cursor:progress}
+:focus-visible{outline:3px solid #ad4d1b;outline-offset:3px}
+p,time,label,[role=status]{color:#625c61;font-size:15px;margin:4px 0}
+[role=status]{min-height:23px}
+[role=alert]{color:#942f1e;border-left:3px solid;padding-left:12px}
+article{border-top:1px solid var(--line);padding:18px 0;overflow-wrap:anywhere}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:13px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left;text-transform:capitalize}
+th{background:#ede7da;font-size:14px}
+@media(max-width:600px){main{padding-block:25px}form{gap:8px}form>*{flex:1 1 110px;min-width:0}form input[name=shelter]{flex-basis:100%}article form{width:100%}header label{width:100%;display:flex;align-items:center;justify-content:space-between}.title{gap:0}nav{gap:16px}}
