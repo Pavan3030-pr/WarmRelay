@@ -1,0 +1,10 @@
+target/
+.aws-sam/
+node_modules/
+dist/
+.env*
+!.env.example
+*.class
+.DS_Store
+.idea/
+samconfig.toml
