@@ -64,10 +64,16 @@ function Desk({role}:{role:string}){
   const [error,setError]=useState('')
   const [offline,setOffline]=useState(false)
   const [notice,setNotice]=useState('')
+  useEffect(()=>{
+    if(!notice)return
+    const timeout=setTimeout(()=>setNotice(''),6500)
+    return ()=>clearTimeout(timeout)
+  },[notice])
   const [focus,setFocus]=useState(false)
   const [history,setHistory]=useState(false)
   const [pane,setPane]=useState('Dispatch')
   const [centre,setCentre]=useState('central')
+  const [sources,setSources]=useState<Record<string,string>>({})
   const [filter,setFilter]=useState('')
   const [stamp,setStamp]=useState(0)
   const retry=useRef(new Map<string,string>())
@@ -102,7 +108,7 @@ function Desk({role}:{role:string}){
         if(action==='request'){setFilter('');setFocus(false)}
         if(action!=="resize") formElement?.reset()
         const messages:Record<string,string>={receive:'Stock received',request:'Request added',register:'Capacity registered',reserve:'Stock reserved',resize:'Request updated',approve:'Transfers approved',cancel:'Supplies released',claim:'Delivery claimed',pickup:'Pickup recorded',deliver:'Delivery confirmed',weather:'Forecast checked'}
-        setNotice((messages[action]??'Saved')+' · '+receipt.id)
+        setNotice(action==='weather'?'Forecast checked':(messages[action]??'Saved')+' · '+receipt.id)
       }
       setData(await request('dashboard'));setOffline(false);setStamp(Date.now())
     } catch(e){setError(e instanceof TypeError || e instanceof DOMException?'Connection interrupted. Refresh to check the latest changes.':e instanceof Error?e.message:'Could not reach the desk. Please refresh.')}
@@ -130,7 +136,7 @@ function Desk({role}:{role:string}){
       const formElement=e.currentTarget
       const fields=Object.fromEntries(new FormData(formElement)) as Record<string,string>
       void load(action,{...fields,id},formElement)
-    }}>{children}<label>{action==='register'?'Units you can carry':action==='resize'?'Total needed':'Quantity'}<input type="number" name="quantity" min="1" max={max} required defaultValue={initial} aria-label={label+' quantity '+id} placeholder="Qty"/></label>
+    }}>{children}<label>{action==='register'?'Units you can carry':action==='resize'?'Total needed':'Quantity'}<input type="number" name="quantity" min="1" max={max} required defaultValue={initial} aria-label={label+' quantity '+id} placeholder={action==='reserve'?'Max '+max:'Qty'}/></label>
       <button disabled={busy}>{label}</button></form>
   }
   const items=<label>Supply<select name="item" aria-label="Supply"><option value="blanket">Blankets</option><option value="jacket">Jackets</option></select></label>
@@ -147,7 +153,7 @@ function Desk({role}:{role:string}){
   const title=!data?'Connecting to desk':driver?'Delivery board':admin?({Dispatch:'Operations desk',Stock:'Stock ledger',Network:'Shelter network',Allocation:'Allocation review',Activity:'Activity log'} as Record<string,string>)[pane]:'Shelter requests'
   const shortage=entries.reduce((n,[,r])=>n+gap(r),0)
   const show=(p:string)=>{setError('');setPane(p);setFilter('');setFocus(false);setNotice('');window.scrollTo(0,0)}
-  return <div className="shell">
+  return <div className={admin?"shell":"shell single"}>
     <nav aria-label="Workspace" hidden={!data}><small>WORKSPACE</small>{menu.map(p=><button key={p} aria-pressed={p===pane||!admin} onClick={()=>show(admin?p:'Dispatch')}><SymbolMark name={p}/>{p}</button>)}
       {admin && <div className="rail"><small>DELHI / IST</small><p>6 collection zones</p><p>Updated {time(stamp/1000)}</p></div>}
     </nav>
@@ -204,12 +210,17 @@ function Desk({role}:{role:string}){
             {!entries.length&&<p>Record a shelter’s needs above. Supplies are reserved only after approval.</p>}
             {entries.length>0&&!matches.length&&<p>No matching shelters. <button className="quiet" onClick={()=>{setFilter('');setFocus(false)}}>Clear search</button></p>}
             {matches.map(([id,r])=>{
-              const choices=Object.keys(data.zones).filter(k=>stock(k,r.item)?.available)
+              const units=(k:string)=>stock(k,r.item)?.available??0
+              const choices=Object.keys(data.zones).filter(k=>units(k)>0).sort((a,b)=>
+                Number(units(b)>=gap(r))-Number(units(a)>=gap(r))||
+                Number(b===r.zone)-Number(a===r.zone)||units(b)-units(a)||a.localeCompare(b))
+              const source=choices.includes(sources[id])?sources[id]:choices[0]
+              const limit=Math.min(gap(r),units(source))
               return <article key={id}><div><b>{r.shelter}</b> · {id} · {data.zones[r.zone].name}
                 <p>{r.required} {r.item}{r.required===1?'':'s'} · {gap(r)} outstanding · {r.committed} allocated · {r.delivered} delivered</p>
                 <p>{risk[r.risk]} exposure · due {time(r.deadline)} IST</p>
                 <div className="meter" aria-hidden="true"><i style={{width:100*r.delivered/r.required+'%'}}/><em style={{width:100*r.committed/r.required+'%'}}/></div></div>
-                {admin?(gap(r)===0?<span className="tag">{r.committed?'Fully allocated':'Delivered'}</span>:choices.length?form('reserve','Reserve',<label>Source · available<select name="centre" aria-label={'Source '+id}>{choices.map(k=><option key={k} value={k}>{data.zones[k].name} · {stock(k,r.item)?.available}</option>)}</select></label>,id,gap(r)):'Awaiting stock'):form('resize','Update total',null,id,10000,r.required)}</article>
+                {admin?(gap(r)===0?<span className="tag">{r.committed?'Fully allocated':'Delivered'}</span>:choices.length?form('reserve','Reserve',<label>Source · available<select name="centre" value={source} onChange={e=>setSources({...sources,[id]:e.target.value})} aria-label={'Source '+id}>{choices.map(k=><option key={k} value={k}>{data.zones[k].name} · {stock(k,r.item)?.available}</option>)}</select></label>,id,limit):'Awaiting stock'):form('resize','Update total',null,id,10000,r.required)}</article>
             })}
           </>}
           {(driver||admin)&&<><h2>Deliveries</h2>

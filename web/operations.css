@@ -20,7 +20,7 @@ header{background:var(--paper);padding-inline:max(4vw,calc(50% - 635px))}
 .shell nav{padding-top:36px}
 .shell .quiet{padding-inline:8px}
 .shell .quiet:hover{background:#eae3d8;color:var(--ink)}
-.shell [role=status]:not(:empty){position:sticky;top:8px;z-index:4;background:#42354c;color:white;border-radius:6px;padding:10px 16px}
+.shell [role=status]:not(:empty){position:static;background:#42354c;color:white;border-radius:6px;padding:10px 16px}
 .shell .alerts{border-left:3px solid #ae4316}
 .shell main form:is(.request,.receive){background:var(--paper);border:1px solid var(--line);border-radius:10px}
 .shell form input,.shell form select{background:white;border-color:#bdb4aa}
@@ -93,4 +93,16 @@ header{background:var(--paper);padding-inline:max(4vw,calc(50% - 635px))}
  button:active:not(:disabled,.map button),.enter:active{transform:translateY(1px)}
  @keyframes arrive{from{opacity:0;transform:translateY(5px)}}
  @keyframes pulse{to{opacity:.35}}
+}
+.shell.single{display:block;max-width:960px}
+.shell.single nav{display:none}
+.shell.single .title h1{max-width:100%}
+.shell article form.reserve input{padding-inline:8px}
+.shell article form.reserve label:last-of-type{width:118px}
+@media(max-width:600px){
+ .shell article form.reserve label:last-of-type{flex-basis:118px}
+ .shell.single main{padding-top:16px}
+ .shell.single h2{margin-block:20px 8px}
+ .trip{margin-top:8px}
+ .shell.single .switch{margin-block:6px}
 }
