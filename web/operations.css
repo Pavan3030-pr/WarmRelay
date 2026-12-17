@@ -118,3 +118,54 @@ header{background:var(--paper);padding-inline:max(4vw,calc(50% - 635px))}
  .front{padding-top:30px}
  .front figcaption{font-size:11px}
 }
+/* Keep intake separate from the live dispatch queue. */
+dialog{width:min(760px,94vw);max-height:90dvh;overflow:auto;border:1px solid var(--line);border-radius:14px;color:inherit;background:var(--paper);padding:24px;box-shadow:0 20px 80px #24193136}
+dialog::backdrop{background:#251d31a1;backdrop-filter:blur(3px)}
+body:has(dialog[open]){overflow:hidden}
+.shell dialog h2{margin:0;font:500 29px Georgia,serif;letter-spacing:-.04em}
+.shell main dialog form.request{border:0;border-radius:0;padding:20px 0 0;margin-top:18px;border-top:1px solid var(--line);grid-template-columns:repeat(2,minmax(0,1fr))}
+.shell dialog .request button{grid-column:1/-1;margin-top:6px}
+.queue{margin-top:32px;gap:10px}
+.shell .queue h2{margin:0}
+.tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:14px 0}
+.tools .switch{margin:0}
+.tools input{max-width:100%;background:var(--paper)}
+.requests:not(:empty),.empty{background:var(--paper);border-radius:10px;border:1px solid var(--line);overflow:hidden}
+.empty{padding:24px;margin:12px 0}
+.requests article{padding:18px 20px}
+.requests article:first-child{border-top:none}
+.requests article>div{flex:1 1 320px}
+.requests article>div>b{font-size:18px;letter-spacing:-.025em}
+.requests .covered{background:#f5f1e9}
+.requests .meter{height:4px;border-radius:4px;overflow:hidden;max-width:320px}
+.shell .timing{font-size:14px}
+.urgent{color:#963914;font-weight:700}
+.totals{padding:12px 10px 6px;gap:0}
+.totals button{border-radius:6px;background:none;color:#544b52;text-align:left;min-width:0;overflow-wrap:anywhere;padding:10px 12px;font-weight:500;font-size:14px;line-height:1.3}
+.totals button:hover,.totals button:focus-visible{background:#f2ebe2}
+.totals button:first-child b{color:var(--rust)}
+.totals button b{margin-bottom:5px}
+.totals button span{color:#97421e}
+.progress{list-style:none;margin:0;padding:0;display:flex;gap:4px;text-align:center;font-size:13px;color:#6f6865}
+.progress li{flex:1;border-top:4px solid #ded6ca;padding:6px 0 0}
+.progress li.done{color:var(--ink);border-color:var(--ink)}
+.progress li[aria-current]{font-weight:700;color:var(--rust);border-color:var(--rust)}
+.shell .switch button{min-height:44px}
+#demand,#deliveries{scroll-margin-top:16px}
+@media(min-width:1001px){
+ .shell nav{position:sticky;top:0;align-self:start;min-height:100vh}
+}
+@media(max-width:600px){
+ .requests article{padding:14px}
+ .tools input,.tools .switch{width:100%}
+ .shell .switch button{padding-inline:8px;font-size:14px}
+ .shell .queue h2{font-size:18px}
+ .shell .queue button{padding-inline:10px;font-size:14px}
+ dialog{padding:16px}
+ .shell dialog h2{font-size:23px}
+ .shell main dialog form.request{grid-template-columns:1fr;gap:10px}
+ .shell main dialog form.request>*{grid-column:1}
+ .totals{padding:6px}
+ .totals button{font-size:13px;padding:10px 8px}
+ .shell .tools input{font-size:16px}
+}

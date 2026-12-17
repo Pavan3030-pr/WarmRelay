@@ -69,6 +69,8 @@ function Desk({role}:{role:string}){
     const timeout=setTimeout(()=>setNotice(''),6500)
     return ()=>clearTimeout(timeout)
   },[notice])
+  const entry=useRef<HTMLDialogElement>(null)
+  const [jobFilter,setJobFilter]=useState('All')
   const [focus,setFocus]=useState(false)
   const [history,setHistory]=useState(false)
   const [pane,setPane]=useState('Dispatch')
@@ -105,7 +107,7 @@ function Desk({role}:{role:string}){
         const receipt=await request(action,body,key)
         retry.current.delete(fingerprint)
         if(action==='deliver'||action==='cancel')setHistory(true)
-        if(action==='request'){setFilter('');setFocus(false)}
+        if(action==='request'){setFilter('');setFocus(false);entry.current?.close()}
         if(action!=="resize") formElement?.reset()
         const messages:Record<string,string>={receive:'Stock received',request:'Request added',register:'Capacity registered',reserve:'Stock reserved',resize:'Request updated',approve:'Transfers approved',cancel:'Supplies released',claim:'Delivery claimed',pickup:'Pickup recorded',deliver:'Delivery confirmed',weather:'Forecast checked'}
         setNotice(action==='weather'?'Forecast checked':(messages[action]??'Saved')+' · '+receipt.id)
@@ -141,7 +143,7 @@ function Desk({role}:{role:string}){
   }
   const items=<label>Supply<select name="item" aria-label="Supply"><option value="blanket">Blankets</option><option value="jacket">Jackets</option></select></label>
   const zones=(label:string,options?:string[])=><label>{label}<select name="centre" aria-label={label}>{(options??Object.keys(data?.zones??{}).sort()).map(k=><option key={k} value={k}>{data?.zones[k].name}</option>)}</select></label>
-  const entries=Object.entries(data?.requests??{}).sort(([a,x],[b,y])=>y.risk-x.risk||x.deadline-y.deadline||a.localeCompare(b))
+  const entries=Object.entries(data?.requests??{}).sort(([a,x],[b,y])=>Number(gap(y)>0)-Number(gap(x)>0)||Number(y.deadline<=stamp/1000)-Number(x.deadline<=stamp/1000)||y.risk-x.risk||x.deadline-y.deadline||a.localeCompare(b))
   const jobs=Object.entries(data?.assignments??{}).sort(([a],[b])=>Number(b.slice(1))-Number(a.slice(1)))
   const remaining=(data?.capacity??0)-jobs.reduce((count,[,j])=>count+(['CLAIMED','IN_TRANSIT'].includes(j.status)?j.quantity:0),0)
   const matches=entries.filter(([,r])=>(!focus||gap(r)>0)&&(r.shelter+' '+data?.zones[r.zone].name).toLowerCase().includes(filter.trim().toLowerCase()))
@@ -152,7 +154,14 @@ function Desk({role}:{role:string}){
   const menu=admin?['Dispatch','Allocation','Network','Stock','Activity']:driver?['Deliveries']:['Requests']
   const title=!data?'Connecting to desk':driver?'Delivery board':admin?({Dispatch:'Operations desk',Stock:'Stock ledger',Network:'Shelter network',Allocation:'Allocation review',Activity:'Activity log'} as Record<string,string>)[pane]:'Shelter requests'
   const shortage=entries.reduce((n,[,r])=>n+gap(r),0)
-  const show=(p:string)=>{setError('');setPane(p);setFilter('');setFocus(false);setNotice('');window.scrollTo(0,0)}
+  const show=(p:string)=>{
+    if(['Unfilled units','Unclaimed jobs','Units delivered'].includes(p)){
+      const demand=p==='Unfilled units'
+      setFocus(demand);setFilter('');setJobFilter(demand?'All':p==='Unclaimed jobs'?'Open':'Delivered')
+      requestAnimationFrame(()=>document.getElementById(demand?'demand':'deliveries')?.focus())
+      return
+    }
+    setJobFilter('All');setError('');setPane(p);setFilter('');setFocus(false);setNotice('');window.scrollTo(0,0)}
   return <div className={admin?"shell":"shell single"}>
     <nav aria-label="Workspace" hidden={!data}><small>WORKSPACE</small>{menu.map(p=><button key={p} aria-pressed={p===pane||!admin} onClick={()=>show(admin?p:'Dispatch')}><SymbolMark name={p}/>{p}</button>)}
       {admin && <div className="rail"><small>DELHI / IST</small><p>6 collection zones</p><p>Updated {time(stamp/1000)}</p></div>}
@@ -201,33 +210,44 @@ function Desk({role}:{role:string}){
         {pane==='Dispatch'&&<>
           {admin&&<Overview data={data} shortage={shortage} show={show}/>}
           {driver?(data.capacity?<aside><div><b>{remaining} of {data.capacity}</b> units free</div><span>{data.capacity-remaining} assigned</span></aside>:form('register','Register capacity')):<>
-            <h2>New request</h2>
+            <div className="title queue"><h2 id="demand" tabIndex={-1}>Demand by shelter</h2>
+              <button onClick={()=>{setError('');entry.current?.showModal()}}>＋ New request</button>
+            </div>
+            <dialog ref={entry} aria-labelledby="entry-title" onCancel={e=>{if(busy)e.preventDefault()}}>
+            <div className="title"><h2 id="entry-title">New shelter request</h2>
+              <button aria-label="Close request" className="quiet" disabled={busy} onClick={()=>entry.current?.close()}>Close ×</button></div>
+            <p>Enter the full amount needed. You can reserve supplies after saving.</p>
+            {error&&<p role="alert">{error}</p>}
             {form('request','Add request',<><label>Shelter name<input name="shelter" aria-label="Shelter name" maxLength={80} placeholder="Enter name" required/></label>{zones('Shelter zone')}{items}
               <label>Exposure<select name="risk" defaultValue="2" aria-label="Exposure"><option value="1">Low exposure</option><option value="2">Medium exposure</option><option value="3">High exposure</option></select></label>
               <label>Deadline<select name="hours" defaultValue="24" aria-label="Deadline">{[3,6,12,24,48,72].map(h=><option key={h} value={h}>Within {h}h</option>)}</select></label></>)}
-            <div className="title row"><h2>Demand by shelter</h2>{entries.length>0&&<input type="search" value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Find shelter" placeholder="Find shelter or zone"/>}</div>
+            </dialog>
+            <div className="tools">
             {entries.length>0&&<div className="switch"><button aria-pressed={!focus} onClick={()=>setFocus(false)}>All ({entries.length})</button><button aria-pressed={focus} onClick={()=>setFocus(true)}>Unfilled ({entries.filter(([,r])=>gap(r)>0).length})</button></div>}
-            {!entries.length&&<p>Record a shelter’s needs above. Supplies are reserved only after approval.</p>}
+            {entries.length>0&&<input type="search" value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Find shelter" placeholder="Find shelter or zone"/>}</div>
+            {!entries.length&&<p className="empty">No requests yet. Choose New request to record a shelter’s needs.</p>}
             {entries.length>0&&!matches.length&&<p>No matching shelters. <button className="quiet" onClick={()=>{setFilter('');setFocus(false)}}>Clear search</button></p>}
-            {matches.map(([id,r])=>{
+            <section className="requests">{matches.map(([id,r])=>{
               const units=(k:string)=>stock(k,r.item)?.available??0
               const choices=Object.keys(data.zones).filter(k=>units(k)>0).sort((a,b)=>
                 Number(units(b)>=gap(r))-Number(units(a)>=gap(r))||
                 Number(b===r.zone)-Number(a===r.zone)||units(b)-units(a)||a.localeCompare(b))
               const source=choices.includes(sources[id])?sources[id]:choices[0]
               const limit=Math.min(gap(r),units(source))
-              return <article key={id}><div><b>{r.shelter}</b> · {id} · {data.zones[r.zone].name}
+              return <article key={id} className={gap(r)===0?'covered':''}><div><b>{r.shelter}</b> · {id} · {data.zones[r.zone].name}
                 <p>{r.required} {r.item}{r.required===1?'':'s'} · {gap(r)} outstanding · {r.committed} allocated · {r.delivered} delivered</p>
-                <p>{risk[r.risk]} exposure · due {time(r.deadline)} IST</p>
+                {r.delivered<r.required&&<p className="timing"><span className={r.risk===3?'urgent':''}>{risk[r.risk]} exposure</span> · <Due seconds={r.deadline-stamp/1000}/> · {time(r.deadline)} IST</p>}
                 <div className="meter" aria-hidden="true"><i style={{width:100*r.delivered/r.required+'%'}}/><em style={{width:100*r.committed/r.required+'%'}}/></div></div>
                 {admin?(gap(r)===0?<span className="tag">{r.committed?'Fully allocated':'Delivered'}</span>:choices.length?form('reserve','Reserve',<label>Source · available<select name="centre" value={source} onChange={e=>setSources({...sources,[id]:e.target.value})} aria-label={'Source '+id}>{choices.map(k=><option key={k} value={k}>{data.zones[k].name} · {stock(k,r.item)?.available}</option>)}</select></label>,id,limit):'Awaiting stock'):form('resize','Update total',null,id,10000,r.required)}</article>
-            })}
+            })}</section>
           </>}
-          {(driver||admin)&&<><h2>Deliveries</h2>
+          {(driver||admin)&&<><h2 id="deliveries" tabIndex={-1}>Deliveries</h2>
+            {admin&&jobs.length>0&&<div className="switch">{['All','Open','In progress','Delivered'].map(x=><button key={x} aria-pressed={jobFilter===x} onClick={()=>setJobFilter(x)}>{x}</button>)}</div>}
+            {admin&&jobs.length>0&&!jobs.some(([,j])=>jobMatches(j,jobFilter))&&<p>No deliveries in this view.</p>}
             {!jobs.length&&<p>Reserved supplies will appear here for pickup.</p>}
             {driver&&jobs.length>0&&<div className="switch"><button aria-pressed={!history} onClick={()=>setHistory(false)}>Active</button><button aria-pressed={history} onClick={()=>setHistory(true)}>History</button></div>}
             {driver&&jobs.length>0&&!jobs.some(([,j])=>closed(j)===history)&&<p>{history?'No past deliveries.':'No active deliveries. New assignments appear here.'}</p>}
-            {jobs.filter(([,j])=>!driver||closed(j)===history).sort(([,a],[,b])=>driver?rank(a)-rank(b):0).map(([id,j])=>{
+            {jobs.filter(([,j])=>driver?closed(j)===history:jobMatches(j,jobFilter)).sort(([,a],[,b])=>driver?rank(a)-rank(b):0).map(([id,j])=>{
               const r=data.requests[j.request]
               return <article key={id} className={driver?'trip':''}>{driver&&<div className="tripHead"><small>{id} · {j.quantity} {r.item}{j.quantity===1?'':'s'}</small><span className={"tag "+j.status}>{jobLabel[j.status]}</span></div>}
               {driver?<Journey job={j} need={r} zones={data.zones}/>:<div><b>{data.zones[j.centre].name} → {r.shelter}</b> · {id}<p>{j.quantity} {r.item}{j.quantity===1?'':'s'} · {data.zones[r.zone].name} · {j.request}</p>
@@ -347,7 +367,7 @@ function Overview({data,shortage,show}:{data:Board,shortage:number,show:(p:strin
   const ready=data.plans?.recommended.supplied??0
   const available=Object.values(data.inventory??{}).reduce((n,s)=>n+s.available,0)
   return <section className="overview" aria-label="Dispatch summary">
-    <div className="totals">{[[shortage,'Unfilled units'],[available,'In stock'],[pending,'Unclaimed jobs'],[delivered,'Units delivered']].map(([n,label])=><div key={label}><b>{n}</b>{label}</div>)}</div>
+    <div className="totals">{[[shortage,'Unfilled units'],[available,'In stock'],[pending,'Unclaimed jobs'],[delivered,'Units delivered']].map(([n,label])=><button key={label} onClick={()=>show(label==='In stock'?'Stock':String(label))}><b>{n}</b>{label} <span aria-hidden="true">↗</span></button>)}</div>
     <div className="coverage"><Meter parts={[delivered,total-delivered-shortage,shortage]}/>
       <div className="key"><span>{delivered} delivered</span><span>{total-delivered-shortage} allocated</span><span>{shortage} unfilled</span></div>
     </div>
@@ -382,15 +402,25 @@ function Comparison({plans,demand}:{plans:NonNullable<Board['plans']>,demand:num
   </section>
 }
 
+function jobMatches(job:Job,mode:string){
+  return mode==='All'||(mode==='In progress'?['CLAIMED','IN_TRANSIT'].includes(job.status):job.status===mode.toUpperCase())
+}
+function Due({seconds}:{seconds:number}){
+  const minutes=Math.ceil(Math.abs(seconds)/60)
+  const label=minutes>=60?Math.floor(minutes/60)+'h '+minutes%60+'m':minutes+'m'
+  return <span className={seconds<=10800?'urgent':''}>{seconds<=0?label+' overdue':'Due in '+label}</span>
+}
 function Journey({job,need,zones}:{job:Job,need:Need,zones:Board['zones']}){
-  return <div className="journey">
+  const stage=['OPEN','CLAIMED','IN_TRANSIT','DELIVERED'].indexOf(job.status)
+  return <>{stage>=0&&<ol className="progress" aria-label="Delivery steps">{['Claim','Pick up','Deliver'].map((step,i)=><li key={i} aria-current={stage===i?'step':undefined} className={stage>i?'done':''}>{stage>i?'✓ ':''}{step}</li>)}</ol>}
+  <div className="journey">
     <div><small>Collect from</small><b>{zones[job.centre].name}</b>
       {job.status==='OPEN'&&<p>Claim by {time(job.expires)} IST</p>}</div>
     <div><small>Deliver to</small><b>{need.shelter}</b>
       <p>{zones[need.zone].name} · {job.request}</p>
       {!closed(job)&&<p>Due {time(need.deadline)} IST</p>}</div>
     {!closed(job)&&<p>{job.status==='IN_TRANSIT'?'Confirm only after the shelter receives the supplies.':job.status==='CLAIMED'?'Record pickup once you have the supplies.':'Claim only if you can make the delivery window.'}</p>}
-  </div>
+  </div></>
 }
 
 function Street({zone}:{zone:Zone}){
