@@ -15,6 +15,8 @@ The landing page walks through one example without touching the ledger. Inside t
 | [Review outstanding demand](docs/overview.png) · [Check inventory](docs/stock.png) | [Collect and deliver](docs/field.png) |
 | [Inspect zone transfers](docs/network.png) · [Compare allocations](docs/allocation.png) | [Review delivery history](docs/mobile.png) |
 
+[New request](docs/entry.png) keeps an unfinished draft if you close it and reopen it on the same screen. Switching workspaces, changing roles or reloading the page clears the draft. In Dispatch, choose a summary count to inspect stock, unfilled requests, unclaimed jobs or completed deliveries.
+
 The zone diagram is rendered directly from the dashboard records. The optional area map sends the selected zone coordinates to OpenStreetMap when opened. It does not include the request or the volunteer's identity.
 
 ## Try the workflow locally
@@ -32,7 +34,7 @@ cd web && npm ci && npm run dev
 Open http://127.0.0.1:5173 and choose **Open local demo**. The development role selector works with the loopback server only. Data starts empty and resets when the Java process stops. Use synthetic data only. Never expose the demo server or Vite dev server publicly.
 
 1. In **Stock**, receive 12 blankets.
-2. Switch to **Shelter** and request 8 blankets for North Gate.
+2. Switch to **Shelter**, choose **New request** and request 8 blankets for North Gate.
 3. Switch to **Coordinator** and reserve 8 against the new request.
 4. Switch to **Volunteer**, register capacity of 10, claim the delivery, pick it up and confirm arrival.
 5. Check **Stock** for 4 available and 8 delivered. **Activity** shows the handoffs.
@@ -88,7 +90,7 @@ Validate with `sam validate --lint --region ap-south-1` and `sam build`. Deploym
 
 - `sh check.sh` runs Java concurrency, authorization, isolation, lifecycle and validation checks without downloading dependencies.
 - `mvn verify` checks Lambda payload handling. Set LOCAL_DYNAMO=true with DynamoDB Local listening on port 8000 to include persistence and concurrent claim checks.
-- From web, `npm run build` type-checks and bundles the client. After running the Java checks, stop any local servers and run `npm test` with Google Chrome installed for the five browser scenarios covering dispatch, multi-zone planning, capacity, connection recovery and keyboard navigation.
+- From web, `npm run build` type-checks and bundles the client. After running the Java checks, stop any local servers and run `npm test` with Google Chrome installed for the six browser scenarios covering dispatch, multi-zone planning, capacity, connection recovery, keyboard navigation and request draft recovery.
 - GitHub Actions runs the above on pushes and pull requests. Cloud integration tests use synthetic authorizer claims and DynamoDB Local. Live Cognito sign-in, IAM and AWS latency need a deployed stack.
 
 ## Attribution
