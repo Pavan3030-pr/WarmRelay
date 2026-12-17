@@ -13,7 +13,7 @@ sh check.sh && java -cp target/check relay.Local
 ```
 
 ```sh
-cd web && npm install && npm run dev
+cd web && npm ci && npm run dev
 ```
 
 Open http://127.0.0.1:5173. The development role selector works with the loopback server only. Data starts empty and resets when the Java process stops. Use synthetic data only. Never expose the demo server or Vite dev server publicly.

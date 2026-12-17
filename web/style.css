@@ -28,3 +28,13 @@ th,td{text-align:right;padding:13px;border-bottom:1px solid var(--line)}
 th:first-child,td:first-child{text-align:left;text-transform:capitalize}
 th{background:#ede7da;font-size:14px}
 @media(max-width:600px){main{padding-block:25px}form{gap:8px}form>*{flex:1 1 110px;min-width:0}form input[name=shelter]{flex-basis:100%}article form{width:100%}header label{width:100%;display:flex;align-items:center;justify-content:space-between}.title{gap:0}nav{gap:16px}}
+aside{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:#eee7da;padding:16px 20px}
+aside b{font:600 25px Georgia,serif;margin-right:4px}
+aside button.quiet{font-size:14px;padding:4px 6px;min-height:38px}
+.tag{display:inline-block;font-size:14px;color:#624322;background:#f2e7d3;padding:4px 10px;border-radius:4px}
+.meter{height:5px;display:flex;background:#ded9d1;margin-top:12px}
+.meter i{background:#443452}
+.meter em{background:#bc6537}
+.release{background:transparent;color:#883c21;border:1px solid #b99480}
+.handoff{margin-left:auto}
+@media(max-width:600px){.handoff{margin-left:0}aside{gap:6px}aside button.quiet{padding-left:0;text-align:left}}

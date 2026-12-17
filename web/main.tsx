@@ -13,7 +13,7 @@ type Need={shelter:string,item:string,required:number,committed:number,delivered
 type Job={request:string,quantity:number,status:string,driver:string}
 type Board={actor:{id:string,role:string},capacity:number,inventory?:Record<string,Stock>,
   requests:Record<string,Need>,assignments:Record<string,Job>,
-  audit?:{revision:number,time:string,action:string,quantity:number,id:string}[]}
+  audit?:{revision:number,time:string,actor:string,action:string,quantity:number,id:string}[]}
 
 function Brand(){
   return <strong><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
@@ -93,7 +93,9 @@ function Desk({role}:{role:string}){
   useEffect(()=>{void load()},[])
   const admin=data?.actor.role==='COORDINATOR'
   const driver=data?.actor.role==='VOLUNTEER'
-  const button=(action:string,id:string,label:string)=><button key={action} disabled={busy} onClick={()=>load(action,{id})}>{label}</button>
+  const button=(action:string,id:string,label:string)=><button className={action==="cancel"?"release":""} key={action} disabled={busy} onClick={()=>{
+    if(action!=='cancel'||window.confirm('Release '+id+' and return its supplies to available stock?')) void load(action,{id})
+  }}>{label}</button>
   function form(action:string,label:string,children?:ReactNode,id='',max=10000,initial?:number){
     return <form onSubmit={e=>{
       e.preventDefault()
@@ -104,6 +106,8 @@ function Desk({role}:{role:string}){
       <button disabled={busy}>{label}</button></form>
   }
   const items=<select name="item" aria-label="Supply"><option value="blanket">Blankets</option><option value="jacket">Jackets</option></select>
+  const open=Object.values(data?.assignments??{}).filter(j=>j.status==='OPEN').length
+  const outstanding=Object.values(data?.requests??{}).reduce((sum,r)=>sum+r.required-r.committed-r.delivered,0)
   return <main>
     <small>WINTER RELIEF / {data?.actor.role??'WORKSPACE'}</small>
     <div className="title"><h1>{driver?'Delivery board':admin?'Operations desk':'Shelter requests'}</h1>
@@ -119,8 +123,13 @@ function Desk({role}:{role:string}){
         {!Object.keys(data.inventory??{}).length&&<p>No receipts yet. Enter a donation above.</p>}
       </>}
       {pane==='Activity'&&<><h2>Latest changes</h2>{!data.audit?.length&&<p>No activity recorded.</p>}
-        {data.audit?.slice().reverse().map(a=><article key={a.revision}><span>#{a.revision} · {a.action} · {a.id} × {a.quantity}</span><time>{new Date(a.time).toLocaleString()}</time></article>)}</>}
+        {data.audit?.slice().reverse().map(a=><article key={a.revision}><span>#{a.revision} · {a.action} · {a.id} × {a.quantity}</span><span>By {a.actor}</span><time>{new Date(a.time).toLocaleString()}</time></article>)}</>}
       {pane==='Dispatch'&&<>
+        {admin&&<aside aria-label="Shift summary">
+          <div><b>{outstanding}</b> units still needed</div>
+          <div><b>{open}</b> awaiting a volunteer</div>
+          <button className="quiet" onClick={()=>setPane('Stock')}>Available · {data.inventory?.blanket?.available??0} blankets / {data.inventory?.jacket?.available??0} jackets →</button>
+        </aside>}
         {driver?(data.capacity?<p>Carrying capacity · {data.capacity} units</p>:form('register','Register capacity')):<>
           <h2>New request</h2>{form('request','Add request',<><input name="shelter" aria-label="Shelter name" maxLength={80} placeholder="Shelter name" required/>{items}</>)}
           <h2>Demand by shelter</h2>
@@ -129,8 +138,9 @@ function Desk({role}:{role:string}){
             const remaining=r.required-r.committed-r.delivered
             const available=data.inventory?.[r.item]?.available??0
             return <article key={id}><div><b>{r.shelter}</b> · {id}
-              <p>{r.item} · {remaining} outstanding · {r.committed} allocated · {r.delivered} delivered</p></div>
-              {admin?(remaining===0?'Covered':available?form('reserve','Reserve',null,id,Math.min(available,remaining)): 'Awaiting stock'):
+              <p>{r.required} {r.item}{r.required===1?'':'s'} · {remaining} outstanding · {r.committed} allocated · {r.delivered} delivered</p>
+              <div className="meter" aria-hidden="true"><i style={{width:100*r.delivered/r.required+'%'}}/><em style={{width:100*r.committed/r.required+'%'}}/></div></div>
+              {admin?(remaining===0?<span className="tag">{r.committed?'Fully allocated':'Delivered'}</span>:available?form('reserve','Reserve',<span>{available} available</span>,id,Math.min(available,remaining)): 'Awaiting stock'):
                 form('resize','Update total',null,id,10000,r.required)}</article>
           })}
         </>}
@@ -138,7 +148,8 @@ function Desk({role}:{role:string}){
           {!Object.keys(data.assignments).length&&<p>Reserved supplies will appear here for pickup.</p>}
           {Object.entries(data.assignments).map(([id,j])=>{
             const r=data.requests[j.request]
-            return <article key={id}><div><b>{r.shelter}</b> · {id}<p>{j.quantity} × {r.item} · {j.status.replace('_',' ')}</p></div>
+            return <article key={id}><div><b>{r.shelter}</b> · {id}<p>{j.quantity} {r.item}{j.quantity===1?'':'s'} · Request {j.request}</p></div>
+              <div className="handoff"><span className="tag">{{OPEN:'Awaiting volunteer',CLAIMED:'Ready for pickup',IN_TRANSIT:'In transit',DELIVERED:'Delivered',CANCELLED:'Released'}[j.status]}</span></div>
               <div className="actions">{driver&&j.status==='OPEN'&&data.capacity>0&&button('claim',id,'Claim')}
                 {driver&&j.status==='CLAIMED'&&button('pickup',id,'Pick up')}
                 {driver&&j.status==='IN_TRANSIT'&&button('deliver',id,'Confirm delivery')}
