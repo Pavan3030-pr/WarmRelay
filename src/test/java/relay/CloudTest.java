@@ -45,6 +45,17 @@ class CloudTest {
             assertFalse(store.replace(State.empty(),one));
             assertEquals(1,ops.execute(desk,"receipt1",receipt).revision());
             assertEquals(10,store.read().inventory().get("blanket").available());
+
+            var need=ops.execute(desk,"request1",new Command("request","","blanket","North",10));
+            var job=ops.execute(desk,"reserve1",new Command("reserve",need.id(),"","",10));
+            for(int i=0;i<100;i++) ops.execute(Checks.driver(i),"register",new Command("register","","","",10));
+            var winners=Checks.race(i->ops.execute(Checks.driver(i),"claim001",new Command("claim",job.id(),"","",0)));
+            assertEquals(1,winners.size());
+            var state=store.read();
+            assertEquals(Checks.driver(winners.getFirst()).id(),state.assignments().get(job.id()).driver());
+            assertEquals(105,state.revision());
+            assertEquals(10,state.inventory().get("blanket").reserved());
+            System.out.println("DynamoDB Local: 100 drivers, 1 successful claim, 10 units reserved");
         }
     }
 }

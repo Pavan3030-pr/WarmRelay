@@ -72,7 +72,7 @@ function Desk({role}:{role:string}){
     if(!response.ok) throw Error(result.error||'Request failed. Refresh the workspace.')
     return result
   }
-  async function load(action?:string,params?:Record<string,string>){
+  async function load(action?:string,params?:Record<string,string>,formElement?:HTMLFormElement){
     if(lock.current) return
     lock.current=true;setBusy(true);setError('');setNotice('')
     try {
@@ -83,6 +83,7 @@ function Desk({role}:{role:string}){
         retry.current.set(fingerprint,key)
         const receipt=await request(action,body,key)
         retry.current.delete(fingerprint)
+        if(action!=="resize") formElement?.reset()
         setNotice('Saved · '+receipt.id+' · revision '+receipt.revision)
       }
       setData(await request('dashboard'))
@@ -96,8 +97,9 @@ function Desk({role}:{role:string}){
   function form(action:string,label:string,children?:ReactNode,id='',max=10000,initial?:number){
     return <form onSubmit={e=>{
       e.preventDefault()
-      const fields=Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>
-      void load(action,{...fields,id})
+      const formElement=e.currentTarget
+      const fields=Object.fromEntries(new FormData(formElement)) as Record<string,string>
+      void load(action,{...fields,id},formElement)
     }}>{children}<input type="number" name="quantity" min="1" max={max} required defaultValue={initial} aria-label={label+' quantity '+id} placeholder="Qty"/>
       <button disabled={busy}>{label}</button></form>
   }
