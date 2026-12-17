@@ -141,8 +141,4 @@ button:disabled{cursor:not-allowed}
  .shell .register>*{flex-basis:100%}
 }
 @media(max-width:440px){
- .map button[data-zone=north]{left:54%!important;top:12%!important}
- .map button[data-zone=central]{left:54%!important;top:40%!important}
- .map button[data-zone=east]{left:85%!important;top:27%!important}
- .map button[data-zone=west]{left:24%!important}
 }
