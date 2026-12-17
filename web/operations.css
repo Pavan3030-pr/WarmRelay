@@ -106,3 +106,15 @@ header{background:var(--paper);padding-inline:max(4vw,calc(50% - 635px))}
  .trip{margin-top:8px}
  .shell.single .switch{margin-block:6px}
 }
+.network h3{font-size:15px;margin:18px 0 8px}
+.routes{border:1px solid #e4d7c4;background:#faf4e9;border-radius:6px;padding:12px;margin-top:16px;overflow-wrap:anywhere}
+.routes h3{margin:0 0 10px}
+.routes div+div{border-top:1px solid var(--line);padding-top:10px}
+.routes b,.routes p{font-size:14px}
+@media(max-width:420px){
+ .front h1{font-size:clamp(42px,13vw,53px)}
+ .front p{font-size:16px;margin-bottom:22px}
+ .front figure{margin-top:16px}
+ .front{padding-top:30px}
+ .front figcaption{font-size:11px}
+}

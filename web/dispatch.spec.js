@@ -134,7 +134,27 @@ test('sample journey, live dashboard, filtering and network recovery',async({pag
   await page.getByRole('button',{name:'Network',exact:true}).click()
   await expect(page.locator('.map svg path[stroke-dasharray]')).not.toHaveCount(0)
   await page.getByRole('button',{name:/Saket/}).click()
+  await expect(page.getByRole('heading',{name:'Proposed transfers'})).toBeVisible()
   await page.screenshot({animations:'disabled',path:'network.png',fullPage:true})
   await page.getByRole('button',{name:'Dispatch',exact:true}).click()
   await page.screenshot({animations:'disabled',path:'overview.png',fullPage:true})
+})
+
+test('tablet, keyboard and reduced motion across workspaces',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.setViewportSize({width:360,height:780})
+  await page.goto('/')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link',{name:/Open local demo/})).toBeFocused()
+  await page.screenshot({path:'welcome.png',fullPage:true})
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading',{name:'Operations desk'})).toBeVisible()
+  for (const width of [768,1024,1440]){
+    await page.setViewportSize({width,height:900})
+    for (const label of ['Dispatch','Allocation','Network','Stock','Activity']){
+      await page.getByRole('button',{name:label,exact:true}).click()
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      expect(await page.locator('.view').evaluate(el=>getComputedStyle(el).animationName)).toBe('none')
+    }
+  }
 })

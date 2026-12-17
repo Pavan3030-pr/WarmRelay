@@ -250,6 +250,7 @@ const time=(seconds:number)=>date(seconds*1000)
 
 function Network({data,centre,select}:{data:Board,centre:string,select:(z:string)=>void}){
   const z=data.zones[centre]
+  const transfers=data.plans?.recommended.lines.filter(l=>l.centre===centre||data.requests[l.request].zone===centre)??[]
   const at=(k:string)=>Object.entries(data.requests).filter(([,r])=>r.zone===k)
   return <>
     <p>Select a zone to see unfilled demand. Dashed lines show proposed transfers between zones. Locations are approximate.</p>
@@ -273,6 +274,13 @@ function Network({data,centre,select}:{data:Board,centre:string,select:(z:string
         <p>{Object.entries(data.inventory??{}).filter(([id])=>id.startsWith(centre+'/')||(centre==='central'&&!id.includes('/'))).reduce((n,[,v])=>n+v.available,0)} units in stock</p>
         <Street zone={z} key={centre}/>
         <a target="_blank" rel="noreferrer" href={'https://www.openstreetmap.org/#map=14/'+z.lat+'/'+z.lon}>Open street map ↗</a>
+        {transfers.length>0&&<section className="routes"><h3>Proposed transfers</h3>
+          {transfers.map(l=>{
+            const need=data.requests[l.request]
+            return <div key={l.request+l.centre}><b>{data.zones[l.centre].name} → {need.shelter}</b>
+              <p>{l.quantity} {need.item}{l.quantity===1?'':'s'} · {l.distance?l.distance+' km estimate':'Within zone'}</p></div>
+          })}</section>}
+        <h3>Shelter requests</h3>
         {at(centre).map(([id,r])=><article key={id}><div><b>{r.shelter}</b><p>{gap(r)} outstanding · {r.item}</p></div></article>)}
         {!at(centre).length&&<p>No requests in this zone.</p>}
       </div>
@@ -305,7 +313,7 @@ function Landing(){
           </g>)}
           <path d="M299 36v42m-18-32 36 22m-36 0 36-22M114 33v32M98 49h32" stroke="#71475b" strokeWidth="4"/>
         </svg>
-        <figcaption>WarmRelay &nbsp; / &nbsp; Delhi · 06 collection zones</figcaption>
+        <figcaption>Delhi &nbsp; / &nbsp; 6 collection zones</figcaption>
       </figure>
       <section className="story" aria-label="Example delivery">
         <div><small>Follow a sample delivery</small><div className="steps">{steps.map(([label],i)=><button key={i} aria-pressed={step===i} onClick={()=>choose(i)}>0{i+1} {label}</button>)}</div></div>
@@ -335,6 +343,7 @@ function Overview({data,shortage,show}:{data:Board,shortage:number,show:(p:strin
   const total=needs.reduce((n,r)=>n+r.required,0)
   const delivered=needs.reduce((n,r)=>n+r.delivered,0)
   const pending=Object.values(data.assignments).filter(j=>j.status==='OPEN').length
+  const active=Object.values(data.assignments).filter(j=>j.status==='IN_TRANSIT'||j.status==='CLAIMED').length
   const ready=data.plans?.recommended.supplied??0
   const available=Object.values(data.inventory??{}).reduce((n,s)=>n+s.available,0)
   return <section className="overview" aria-label="Dispatch summary">
@@ -342,9 +351,9 @@ function Overview({data,shortage,show}:{data:Board,shortage:number,show:(p:strin
     <div className="coverage"><Meter parts={[delivered,total-delivered-shortage,shortage]}/>
       <div className="key"><span>{delivered} delivered</span><span>{total-delivered-shortage} allocated</span><span>{shortage} unfilled</span></div>
     </div>
-    <div className="next"><div>{ready? <b>{ready} units ready to allocate</b>:shortage?'Matching supplies needed':pending?'Waiting for a volunteer':!total?'Start with a donation or a shelter request.':'All requests covered'}
+    <div className="next"><div>{ready? <b>{ready} units ready to allocate</b>:shortage?'Matching supplies needed':pending?'Waiting for a volunteer':active?'Volunteer deliveries in progress':!total?'Start with a donation or a shelter request.':'All requests covered'}
       {ready>0&&<p>{shortage-ready} units would still be needed after approval.</p>}</div>
-      <button onClick={()=>show(ready||!shortage&&total?'Allocation':'Stock')}>{ready||!shortage&&total?'Review allocation →':'Receive supplies →'}</button></div>
+      <button onClick={()=>show(ready?'Allocation':shortage||!total?'Stock':pending||active?'Network':'Activity')}>{ready?'Review allocation →':shortage||!total?'Receive supplies →':pending||active?'View zones →':'View handoffs →'}</button></div>
   </section>
 }
 
