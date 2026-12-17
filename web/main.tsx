@@ -9,9 +9,13 @@ const pool=import.meta.env.VITE_POOL_ID, client=import.meta.env.VITE_CLIENT_ID
 if(pool && client) Amplify.configure({Auth:{Cognito:{userPoolId:pool,userPoolClientId:client}}})
 
 type Stock={available:number,reserved:number,transit:number,delivered:number}
-type Need={shelter:string,item:string,required:number,committed:number,delivered:number}
-type Job={request:string,quantity:number,status:string,driver:string}
-type Board={actor:{id:string,role:string},capacity:number,inventory?:Record<string,Stock>,
+type Zone={name:string,lat:number,lon:number}
+type Line={request:string,centre:string,quantity:number,score:number,distance:number}
+type Plan={strategy:string,lines:Line[],supplied:number,urgentUnits:number,reached:number,km:number}
+type Need={zone:string,risk:number,deadline:number,shelter:string,item:string,required:number,committed:number,delivered:number}
+type Job={centre:string,expires:number,request:string,quantity:number,status:string,driver:string}
+type Board={revision:number,zones:Record<string,Zone>,alerts?:string[],forecast?:{lows:number[],updated:number,attempted:number},
+  plans?:{token:string,recommended:Plan,first:Plan,largest:Plan},actor:{id:string,role:string},capacity:number,inventory?:Record<string,Stock>,
   requests:Record<string,Need>,assignments:Record<string,Job>,
   audit?:{revision:number,time:string,actor:string,action:string,quantity:number,id:string}[]}
 
@@ -22,6 +26,8 @@ function Brand(){
 }
 
 function App(){
+  const [enter,setEnter]=useState(location.hash==='#desk')
+  useEffect(()=>{window.onhashchange=()=>setEnter(location.hash==='#desk');return ()=>{window.onhashchange=null}},[])
   const [role,setRole]=useState(local?'COORDINATOR':'')
   const [challenge,setChallenge]=useState(false)
   const [error,setError]=useState('')
@@ -38,8 +44,9 @@ function App(){
     } catch {setError('Sign-in failed. Check your credentials or contact the desk.')}
   }
   useEffect(()=>{if(!local && pool && client) fetchAuthSession().then(s=>{if(s.tokens)setRole('member')}).catch(()=>{})},[])
+  if(!enter)return <Landing/>
   return <>
-    <header><Brand/>{local?<label>Local demo <select aria-label="Demo role" value={role} onChange={e=>setRole(e.target.value)}>
+    <header><a href="#" aria-label="Home"><Brand/></a>{local?<label>Local demo <select aria-label="Demo role" value={role} onChange={e=>setRole(e.target.value)}>
       <option value="COORDINATOR">Coordinator</option><option value="SHELTER">Shelter</option><option value="VOLUNTEER">Volunteer</option>
     </select></label>:role && <button onClick={async()=>{await signOut();setRole('')}}>Sign out</button>}</header>
     {role?<Desk key={role} role={role}/>:<main><h1>Team sign-in</h1>
@@ -56,6 +63,9 @@ function Desk({role}:{role:string}){
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
   const [pane,setPane]=useState('Dispatch')
+  const [centre,setCentre]=useState('central')
+  const [filter,setFilter]=useState('')
+  const [stamp,setStamp]=useState(0)
   const retry=useRef(new Map<string,string>())
   const lock=useRef(false)
   async function request(path:string,body?:URLSearchParams,key?:string){
@@ -86,11 +96,21 @@ function Desk({role}:{role:string}){
         if(action!=="resize") formElement?.reset()
         setNotice('Saved · '+receipt.id+' · revision '+receipt.revision)
       }
-      setData(await request('dashboard'))
+      setData(await request('dashboard'));setStamp(Date.now())
     } catch(e){setError(e instanceof Error?e.message:'Could not reach the desk. Please refresh.')}
     finally {lock.current=false;setBusy(false)}
   }
-  useEffect(()=>{void load()},[])
+  useEffect(()=>{
+    void load()
+    const timer=setInterval(async()=>{
+      if(lock.current || document.hidden)return
+      try{
+        const fresh:Board=await request('dashboard')
+        if(!lock.current){setData(old=>old && old.revision>fresh.revision?old:fresh);setStamp(Date.now())}
+      }catch{setError('Updates paused. Check your connection and refresh.')}
+    },60000)
+    return ()=>clearInterval(timer)
+  },[])
   const admin=data?.actor.role==='COORDINATOR'
   const driver=data?.actor.role==='VOLUNTEER'
   const button=(action:string,id:string,label:string)=><button className={action==="cancel"?"release":""} key={action} disabled={busy} onClick={()=>{
@@ -106,58 +126,145 @@ function Desk({role}:{role:string}){
       <button disabled={busy}>{label}</button></form>
   }
   const items=<select name="item" aria-label="Supply"><option value="blanket">Blankets</option><option value="jacket">Jackets</option></select>
-  const open=Object.values(data?.assignments??{}).filter(j=>j.status==='OPEN').length
-  const outstanding=Object.values(data?.requests??{}).reduce((sum,r)=>sum+r.required-r.committed-r.delivered,0)
-  return <main>
-    <small>WINTER RELIEF / {data?.actor.role??'WORKSPACE'}</small>
-    <div className="title"><h1>{driver?'Delivery board':admin?'Operations desk':'Shelter requests'}</h1>
-      <button className="quiet" disabled={busy} onClick={()=>load()}>Refresh ↻</button></div>
-    {error&&<p role="alert">{error}</p>}<div role="status">{busy?'Updating…':notice}</div>
-    {data&&<>
-      {admin&&<nav>{['Dispatch','Stock','Activity'].map(p=><button key={p} aria-pressed={pane===p} onClick={()=>setPane(p)}>{p}</button>)}</nav>}
-      {pane==='Stock'&&<>
-        <h2>Receive supplies</h2>{form('receive','Receive',items)}
-        <h2>Stock ledger</h2>
-        <div className="scroll"><table><thead><tr>{['Item','Available','Reserved','In transit','Delivered'].map(x=><th key={x}>{x}</th>)}</tr></thead>
-          <tbody>{Object.entries(data.inventory??{}).map(([id,s])=><tr key={id}><td>{id}</td><td>{s.available}</td><td>{s.reserved}</td><td>{s.transit}</td><td>{s.delivered}</td></tr>)}</tbody></table></div>
-        {!Object.keys(data.inventory??{}).length&&<p>No receipts yet. Enter a donation above.</p>}
-      </>}
-      {pane==='Activity'&&<><h2>Latest changes</h2>{!data.audit?.length&&<p>No activity recorded.</p>}
-        {data.audit?.slice().reverse().map(a=><article key={a.revision}><span>#{a.revision} · {a.action} · {a.id} × {a.quantity}</span><span>By {a.actor}</span><time>{new Date(a.time).toLocaleString()}</time></article>)}</>}
-      {pane==='Dispatch'&&<>
-        {admin&&<aside aria-label="Shift summary">
-          <div><b>{outstanding}</b> units still needed</div>
-          <div><b>{open}</b> awaiting a volunteer</div>
-          <button className="quiet" onClick={()=>setPane('Stock')}>Available · {data.inventory?.blanket?.available??0} blankets / {data.inventory?.jacket?.available??0} jackets →</button>
-        </aside>}
-        {driver?(data.capacity?<p>Carrying capacity · {data.capacity} units</p>:form('register','Register capacity')):<>
-          <h2>New request</h2>{form('request','Add request',<><input name="shelter" aria-label="Shelter name" maxLength={80} placeholder="Shelter name" required/>{items}</>)}
-          <h2>Demand by shelter</h2>
-          {!Object.keys(data.requests).length&&<p>No requests yet. Record the first shelter’s needs above.</p>}
-          {Object.entries(data.requests).map(([id,r])=>{
-            const remaining=r.required-r.committed-r.delivered
-            const available=data.inventory?.[r.item]?.available??0
-            return <article key={id}><div><b>{r.shelter}</b> · {id}
-              <p>{r.required} {r.item}{r.required===1?'':'s'} · {remaining} outstanding · {r.committed} allocated · {r.delivered} delivered</p>
-              <div className="meter" aria-hidden="true"><i style={{width:100*r.delivered/r.required+'%'}}/><em style={{width:100*r.committed/r.required+'%'}}/></div></div>
-              {admin?(remaining===0?<span className="tag">{r.committed?'Fully allocated':'Delivered'}</span>:available?form('reserve','Reserve',<span>{available} available</span>,id,Math.min(available,remaining)): 'Awaiting stock'):
-                form('resize','Update total',null,id,10000,r.required)}</article>
-          })}
+  const zones=(label:string,options?:string[])=><select name="centre" aria-label={label}>{(options??Object.keys(data?.zones??{}).sort()).map(k=><option key={k} value={k}>{data?.zones[k].name}</option>)}</select>
+  const entries=Object.entries(data?.requests??{}).sort(([a,x],[b,y])=>y.risk-x.risk||x.deadline-y.deadline||a.localeCompare(b))
+  const jobs=Object.entries(data?.assignments??{}).sort(([a],[b])=>Number(b.slice(1))-Number(a.slice(1)))
+  const stock=(k:string,item:string)=>data?.inventory?.[k==='central'?item:k+'/'+item]
+  const alerts=data?.alerts??[]
+  const f=data?.forecast
+  const plans=data?.plans
+  const menu=admin?['Dispatch','Allocation','Network','Stock','Activity']:driver?['Deliveries']:['Requests']
+  const title=driver?'Delivery board':admin?({Dispatch:'Operations desk',Stock:'Stock ledger',Network:'Shelter network',Allocation:'Allocation review',Activity:'Activity log'} as Record<string,string>)[pane]:'Shelter requests'
+  const shortage=entries.reduce((n,[,r])=>n+gap(r),0)
+  const show=(p:string)=>{setPane(p);setFilter('');setNotice('')}
+  return <div className="shell">
+    <nav aria-label="Workspace"><small>WORKSPACE</small>{menu.map((p,i)=><button key={p} aria-pressed={p===pane||!admin} onClick={()=>show(admin?p:'Dispatch')}><span>0{i+1}</span>{p}</button>)}
+      {admin && <div className="rail"><small>DELHI / IST</small><p>6 collection zones</p><p>Updated {time(stamp/1000)}</p></div>}
+    </nav>
+    <main>
+      <small>DELHI &nbsp; / &nbsp; {data?.actor.role??'WORKSPACE'}</small>
+      <div className="title"><h1>{title}</h1><button className="quiet" disabled={busy} onClick={()=>load()}>Refresh ↻</button></div>
+      {error&&<p role="alert">{error}</p>}<div role="status">{busy?'Updating…':notice}</div>
+      {data&&<>
+        {admin && alerts.length>0 && <details className="alerts"><summary>{alerts.length} operational {alerts.length===1?'alert':'alerts'} · {alerts[0]}</summary>
+          {alerts.slice(1).map((x,i)=><p key={i}>{x}</p>)}<p>Updated with each refresh. Open deliveries expire after one hour.</p></details>}
+        {pane==='Stock'&&<>
+          <h2>Receive supplies</h2>{form('receive','Receive',<>{zones('Receiving centre')}{items}</>)}
+          <h2>By collection centre</h2>
+          {Object.keys(data.inventory??{}).length?<div className="scroll"><table><thead><tr>{['Centre','Item','Available','Reserved','In transit','Delivered'].map(x=><th key={x}>{x}</th>)}</tr></thead>
+          <tbody>{Object.entries(data.inventory??{}).sort(([a],[b])=>a.localeCompare(b)).map(([id,s])=>{
+            const [z,item]=id.includes('/')?id.split('/'):['central',id]
+            return <tr key={id}><td>{data.zones[z].name}</td><td>{item}</td><td>{s.available}</td><td>{s.reserved}</td><td>{s.transit}</td><td>{s.delivered}</td></tr>
+          })}</tbody></table></div>:<p>Enter a donation above to begin tracking supplies.</p>}
         </>}
-        {(driver||admin)&&<><h2>Deliveries</h2>
-          {!Object.keys(data.assignments).length&&<p>Reserved supplies will appear here for pickup.</p>}
-          {Object.entries(data.assignments).map(([id,j])=>{
-            const r=data.requests[j.request]
-            return <article key={id}><div><b>{r.shelter}</b> · {id}<p>{j.quantity} {r.item}{j.quantity===1?'':'s'} · Request {j.request}</p></div>
-              <div className="handoff"><span className="tag">{{OPEN:'Awaiting volunteer',CLAIMED:'Ready for pickup',IN_TRANSIT:'In transit',DELIVERED:'Delivered',CANCELLED:'Released'}[j.status]}</span></div>
+        {pane==='Activity'&&<>{!data.audit?.length&&<p>No activity recorded.</p>}
+          {data.audit?.slice().reverse().map(a=><article key={a.revision}><div><b>#{a.revision} · {a.action}</b> · {a.id} {a.quantity?'× '+a.quantity:''}<p>By {a.actor}</p></div><time>{date(a.time)}</time></article>)}</>}
+        {pane==='Network'&&<Network data={data} centre={centre} select={setCentre}/>}
+        {pane==='Allocation'&&plans&&f&&<>
+          <section className="forecast"><div><small>DELHI · 3-DAY LOWS</small><h2>{f.lows.length?f.lows.map(v=>v+'°').join('  /  ')+' C':'Forecast unavailable'}</h2>
+            <p>{f.updated?date(f.updated*1000)+' IST · ':''}{!f.updated||stamp/1000-f.updated>21600?'Weather excluded from scoring':f.attempted>f.updated?'Cached · latest update failed':'Included in priority'}</p>
+            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo · CC BY 4.0</a></div>
+            <button className="quiet" disabled={busy||stamp/1000-f.attempted<300} onClick={()=>load('weather')}>{stamp/1000-f.attempted<300?'Checked recently':'Check forecast'}</button></section>
+          <div className="title"><h2>Proposed transfers</h2>
+          <button disabled={busy||!plans.recommended.lines.length||plans.recommended.lines.length>20} onClick={()=>load('approve',{id:plans.token})}>Approve {plans.recommended.supplied} units</button></div>
+          <p>{shortage-plans.recommended.supplied} units would remain unmet. Only unreserved demand is considered.</p>
+          {plans.recommended.lines.length>20&&<p>More than 20 transfers. Reserve some individually before approving.</p>}
+          {!plans.recommended.lines.length&&<p>Record available supplies and matching requests to generate a plan.</p>}
+          {plans.recommended.lines.map(l=>{
+            const r=data.requests[l.request]
+            return <article key={l.request+l.centre}><div><b>{data.zones[l.centre].name} → {r.shelter}</b>
+              <p>{l.request} · {l.distance} km · {risk[r.risk]} exposure · due {time(r.deadline)} IST</p></div>
+              <span className="tag">Priority {l.score}/100</span><b>{l.quantity} {r.item}{l.quantity===1?'':'s'}</b></article>
+          })}
+          <details><summary>How are transfers ranked?</summary><p>Up to 30 points each for exposure and unmet share, 25 for deadline and 15 for cold adjusted by exposure. When possible, a first pass shares up to half the pool equally, with at least one unit per request. Remaining stock goes to higher scores first, from the nearest available centre. These are planning assumptions.</p></details>
+          <h2>Compare strategies</h2><p>Same stock and demand. High exposure counts units assigned to requests marked high. Distances sum straight-line zone estimates per transfer.</p>
+          <div className="scroll"><table><thead><tr><th>Method</th><th>Units</th><th>High exposure</th><th>Requests served</th><th>km</th></tr></thead>
+          <tbody>{[plans.recommended,plans.first,plans.largest].map(p=><tr key={p.strategy}><td>{p.strategy}</td><td>{p.supplied}</td><td>{p.urgentUnits}</td><td>{p.reached}</td><td>{p.km}</td></tr>)}</tbody></table></div>
+        </>}
+        {pane==='Dispatch'&&<>
+          {admin&&<aside><div><b>{shortage}</b> units still needed</div>
+            <div><b>{jobs.filter(([,j])=>j.status==='OPEN').length}</b> awaiting a volunteer</div>
+            <button onClick={()=>show('Allocation')}>Review allocation →</button></aside>}
+          {driver?(data.capacity?<p>Carrying capacity · {data.capacity} units</p>:form('register','Register capacity')):<>
+            <h2>New request</h2>
+            {form('request','Add request',<><input name="shelter" aria-label="Shelter name" maxLength={80} placeholder="Shelter name" required/>{zones('Shelter zone')}{items}
+              <select name="risk" defaultValue="2" aria-label="Exposure"><option value="1">Low exposure</option><option value="2">Medium exposure</option><option value="3">High exposure</option></select>
+              <select name="hours" defaultValue="24" aria-label="Deadline">{[3,6,12,24,48,72].map(h=><option key={h} value={h}>Within {h}h</option>)}</select></>)}
+            <div className="title row"><h2>Demand by shelter</h2>{entries.length>0&&<input type="search" value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Find shelter" placeholder="Find shelter or zone"/>}</div>
+            {!entries.length&&<p>Record a shelter’s needs above. Supplies are reserved only after approval.</p>}
+            {entries.filter(([,r])=>(r.shelter+' '+data.zones[r.zone].name).toLowerCase().includes(filter.toLowerCase())).map(([id,r])=>{
+              const choices=Object.keys(data.zones).filter(k=>stock(k,r.item)?.available)
+              return <article key={id}><div><b>{r.shelter}</b> · {id} · {data.zones[r.zone].name}
+                <p>{r.required} {r.item}{r.required===1?'':'s'} · {gap(r)} outstanding · {r.committed} allocated · {r.delivered} delivered</p>
+                <p>{risk[r.risk]} exposure · due {time(r.deadline)} IST</p>
+                <div className="meter" aria-hidden="true"><i style={{width:100*r.delivered/r.required+'%'}}/><em style={{width:100*r.committed/r.required+'%'}}/></div></div>
+                {admin?(gap(r)===0?<span className="tag">{r.committed?'Fully allocated':'Delivered'}</span>:choices.length?form('reserve','Reserve',<select name="centre" aria-label={'Source '+id}>{choices.map(k=><option key={k} value={k}>{data.zones[k].name} · {stock(k,r.item)?.available}</option>)}</select>,id,gap(r)):'Awaiting stock'):form('resize','Update total',null,id,10000,r.required)}</article>
+            })}
+          </>}
+          {(driver||admin)&&<><h2>Deliveries</h2>
+            {!jobs.length&&<p>Reserved supplies will appear here for pickup.</p>}
+            {jobs.map(([id,j])=>{
+              const r=data.requests[j.request]
+              return <article key={id}><div><b>{data.zones[j.centre].name} → {r.shelter}</b> · {id}<p>{j.quantity} {r.item}{j.quantity===1?'':'s'} · {data.zones[r.zone].name} · {j.request}</p>
+              {j.status==='OPEN'&&<p>Claim by {time(j.expires)} IST</p>}</div>
+              <span className="tag">{{OPEN:'Awaiting volunteer',CLAIMED:'Ready for pickup',IN_TRANSIT:'In transit',DELIVERED:'Delivered',CANCELLED:'Released'}[j.status]}</span>
               <div className="actions">{driver&&j.status==='OPEN'&&data.capacity>0&&button('claim',id,'Claim')}
-                {driver&&j.status==='CLAIMED'&&button('pickup',id,'Pick up')}
-                {driver&&j.status==='IN_TRANSIT'&&button('deliver',id,'Confirm delivery')}
-                {(j.status==='CLAIMED'||(admin&&j.status==='OPEN'))&&button('cancel',id,'Release')}</div>
-            </article>
-          })}</>}
+              {driver&&j.status==='CLAIMED'&&button('pickup',id,'Pick up')}
+              {driver&&j.status==='IN_TRANSIT'&&button('deliver',id,'Confirm delivery')}
+              {(j.status==='CLAIMED'||(admin&&j.status==='OPEN'))&&button('cancel',id,'Release')}</div></article>
+            })}</>}
+        </>}
       </>}
-    </>}
-  </main>
+    </main>
+  </div>
+}
+const gap=(r:Need)=>r.required-r.committed-r.delivered
+const risk=['','Low','Medium','High']
+const date=(v:string|number)=>new Date(v).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'})
+const time=(seconds:number)=>date(seconds*1000)
+
+function Network({data,centre,select}:{data:Board,centre:string,select:(z:string)=>void}){
+  const z=data.zones[centre]
+  const at=(k:string)=>Object.entries(data.requests).filter(([,r])=>r.zone===k)
+  return <>
+    <p>Choose a Delhi zone to inspect its shelters. Positions represent area centres, not beneficiary addresses.</p>
+    <section className="network">
+      <div className="map" aria-label="Delhi service zones">
+        <small>N ↑</small>
+        {Object.entries(data.zones).map(([k,v])=><button key={k} aria-pressed={centre===k}
+          style={{left:(15+(v.lon-77.046)*255)+'%',top:(15+(28.67-v.lat)*480)+'%'}} onClick={()=>select(k)}>
+            <b>{at(k).reduce((sum,[,r])=>sum+gap(r),0)}</b>{v.name}</button>)}
+      </div>
+      <div><small>UNMET UNITS BY ZONE</small><h2>{z.name}</h2>
+        <a target="_blank" rel="noreferrer" href={'https://www.openstreetmap.org/#map=14/'+z.lat+'/'+z.lon}>Open street map ↗</a>
+        {at(centre).map(([id,r])=><article key={id}><div><b>{r.shelter}</b><p>{gap(r)} outstanding · {r.item}</p></div></article>)}
+        {!at(centre).length&&<p>No requests in this zone.</p>}
+      </div>
+    </section>
+  </>
+}
+
+function Landing(){
+  return <><header><Brand/><a className="enter" href="#desk">{local?'Open local demo':'Staff sign-in'} ↗</a></header>
+    <main className="front">
+      <div><small>DELHI / WINTER RELIEF</small><h1>From a shelf<br/>to a shelter.</h1>
+      <p>Match donated blankets and jackets to shelter requests. Give each delivery one volunteer and follow it through pickup and arrival.</p>
+      <a className="enter" href="#desk">Open dispatch desk →</a></div>
+      <figure aria-label="Illustration of folded winter blankets ready for dispatch">
+        <svg viewBox="0 0 420 390" aria-hidden="true">
+          <circle cx="218" cy="196" r="181" fill="#e8d7bd"/>
+          <ellipse cx="208" cy="323" rx="180" ry="22" fill="#413336" opacity=".13"/>
+          {['#473852','#b95027','#ede3cf'].map((c,i)=><g key={c} transform={'translate('+(i%2?65:43)+' '+(250-i*79)+')'}>
+            <path d="M32 0H278Q331 0 331 41T278 82H32Q0 82 0 41T32 0" fill={c} stroke="#413339" strokeWidth="2"/>
+            <path d="M30 18H286Q310 18 310 40T286 63H31Q14 63 14 40T31 18" stroke="#2f2234" strokeOpacity=".5" fill="none" strokeWidth="2" strokeDasharray="4 4"/>
+            <path d="M70 1V81M90 1V81" stroke={i===2?'#65455d':'#fff3dc'} strokeWidth="8"/>
+            <path d="M165 0H226V82H165Z" fill="#f8efda" stroke="#503a35"/>
+            <path d="M183 29l7 23 6-15 6 15 7-23" fill="none" stroke="#443452" strokeWidth="4"/>
+          </g>)}
+          <path d="M299 36v42m-18-32 36 22m-36 0 36-22M114 33v32M98 49h32" stroke="#71475b" strokeWidth="4"/>
+        </svg>
+        <figcaption>01 &nbsp; Receive &nbsp; / &nbsp; 02 &nbsp; Reserve &nbsp; / &nbsp; 03 &nbsp; Deliver</figcaption>
+      </figure>
+    </main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

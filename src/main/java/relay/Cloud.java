@@ -12,6 +12,7 @@ public final class Cloud {
     static final class Dynamo implements Store {
         private final DynamoDbClient client;
         private final String table;
+        private volatile State cache;
         Dynamo(DynamoDbClient client,String table) { this.client=client; this.table=table; }
         private Map<String,AttributeValue> key(String id){return Map.of("pk",AttributeValue.fromS(id));}
         private long revision(){
@@ -22,6 +23,8 @@ public final class Cloud {
         public State read(){
             for(int attempt=0;attempt<8;attempt++){
                 long before=revision();
+                State last=cache;
+                if(last!=null && last.revision()==before)return last;
                 var stock=new HashMap<String,Stock>();
                 var requests=new HashMap<String,Need>();
                 var jobs=new HashMap<String,Job>();
@@ -50,7 +53,10 @@ public final class Cloud {
                 }
                 if(revision()==before){
                     audit.sort(Comparator.comparingLong(Event::revision));
-                    return new State(before,stock,requests,jobs,drivers,audit,receipts,weather);
+                    var state=new State(before,Map.copyOf(stock),Map.copyOf(requests),Map.copyOf(jobs),
+                        Map.copyOf(drivers),List.copyOf(audit),Map.copyOf(receipts),weather);
+                    cache=state;
+                    return state;
                 }
             }
             throw new Failure(409,"Ledger busy. Refresh");
@@ -80,7 +86,7 @@ public final class Cloud {
             diff(tx,"I",before.receipts(),after.receipts());
             for(Event e:after.audit())if(e.revision()>before.revision())put(tx,"A#"+e.revision(),e);
             if(!before.forecast().equals(after.forecast()))put(tx,"W#Delhi",after.forecast());
-            try {client.transactWriteItems(b->b.transactItems(tx));return true;}
+            try {client.transactWriteItems(b->b.transactItems(tx));cache=after;return true;}
             catch(TransactionCanceledException e){
                 if(e.cancellationReasons().stream().anyMatch(x->Set.of("ConditionalCheckFailed","TransactionConflict").contains(x.code())))return false;
                 throw e;
