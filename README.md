@@ -4,6 +4,19 @@
 
 Winter relief dispatch for six Delhi collection zones. A coordinator receives donations and reserves stock against shelter requests. Volunteers claim a delivery, pick it up and confirm arrival. The desk can trace each change back to the actor, quantity and time.
 
+## Product tour
+
+![WarmRelay home and sample delivery](docs/home.png)
+
+The landing page walks through one example without touching the ledger. Inside the desk, counts and charts come from the current operational records. These screenshots use fictional requests from the browser tests.
+
+| Coordinator | Volunteer |
+| --- | --- |
+| [Review outstanding demand](docs/overview.png) · [Check inventory](docs/stock.png) | [Collect and deliver](docs/field.png) |
+| [Inspect zone transfers](docs/network.png) · [Compare allocations](docs/allocation.png) | [Review delivery history](docs/mobile.png) |
+
+The zone diagram is rendered directly from the dashboard records. The optional area map sends the selected zone coordinates to OpenStreetMap when opened. It does not include the request or the volunteer's identity.
+
 ## Try the workflow locally
 
 Use a JDK 21 and Node 22.12+ with npm. From the repository root run the following in two terminals.
