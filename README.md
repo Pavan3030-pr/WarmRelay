@@ -2,7 +2,7 @@
 
 [![Verify WarmRelay](https://github.com/Pavan3030-pr/WarmRelay/actions/workflows/verify.yml/badge.svg)](https://github.com/Pavan3030-pr/WarmRelay/actions/workflows/verify.yml)
 
-Winter relief dispatch for a single collection centre. A coordinator receives donations and reserves stock against shelter requests. Volunteers claim a delivery, pick it up and confirm arrival. The desk can trace each change back to the actor, quantity and time.
+Winter relief dispatch for six Delhi collection zones. A coordinator receives donations and reserves stock against shelter requests. Volunteers claim a delivery, pick it up and confirm arrival. The desk can trace each change back to the actor, quantity and time.
 
 ## Try the workflow locally
 
@@ -16,7 +16,7 @@ sh check.sh && java -cp target/check relay.Local
 cd web && npm ci && npm run dev
 ```
 
-Open http://127.0.0.1:5173. The development role selector works with the loopback server only. Data starts empty and resets when the Java process stops. Use synthetic data only. Never expose the demo server or Vite dev server publicly.
+Open http://127.0.0.1:5173 and choose **Open local demo**. The development role selector works with the loopback server only. Data starts empty and resets when the Java process stops. Use synthetic data only. Never expose the demo server or Vite dev server publicly.
 
 1. In **Stock**, receive 12 blankets.
 2. Switch to **Shelter** and request 8 blankets for North Gate.
@@ -24,15 +24,25 @@ Open http://127.0.0.1:5173. The development role selector works with the loopbac
 4. Switch to **Volunteer**, register capacity of 10, claim the delivery, pick it up and confirm arrival.
 5. Check **Stock** for 4 available and 8 delivered. **Activity** shows the handoffs.
 
+## Coordination and allocation
+
+The Network view plots approximate service-zone centres. These are planning coordinates, not claimed shelter sites. Enter a shelter name, zone, item, quantity, exposure and hours until delivery. Review **Allocation** to see proposed source centres, scores, distances and remaining shortages before accepting. **Dispatch** also allows individual reservations. Releasing an uncollected job makes supplies available for a revised recommendation. No automatic diversion of goods in transit occurs.
+
+Priority combines 30 points for the fraction of a request outstanding, 10/20/30 for reported exposure, 5/12/20/25 for deadline pressure and up to 15 for cold weighted by exposure. Scores are unvalidated planning heuristics. When enough units exist for every request of the same item, each gets a first share capped by its gap and half the equal share rounded down (minimum one). Remaining units go in score order, ties by request sequence. The nearest stocked zone supplies each transfer first. Two comparison strategies skip the fair share and use request sequence or largest gap. The comparison is calculated from the current snapshot. Distance is approximate zone-to-zone straight-line distance summed once per transfer, not road mileage. Driver capacity is enforced at claim time. Split large transfers manually if a smaller vehicle is needed.
+
+A local timer checks every minute. The SAM schedule runs every five minutes when deployed. Both release only unclaimed jobs after one hour. The coordinator sees in-app alerts for shortages, deadlines, cold and approaching expiry, updated on refresh or every minute. No third-party notification provider is required.
+
+[Open-Meteo](https://open-meteo.com/) provides a regional Delhi forecast under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The scheduler requests three daily minimum temperatures hourly. A manual check has a five-minute cooldown. Failed updates keep the last known values with timestamps. Readings older than six hours stop influencing scores. No shelter data leaves the application for this request.
+
 ## Consistency model
 
-Every write produces a new candidate state. A conditional DynamoDB PutItem succeeds only if the previous revision still matches. A losing writer re-reads the latest state and validates the operation again. One write includes the stock movement, outstanding demand, delivery status, audit event and caller-scoped retry receipt. Claiming a job never reserves stock a second time.
+Every write produces a new candidate state. A conditional DynamoDB transaction succeeds only if the previous revision still matches. A losing writer re-reads the latest state and validates the operation again. One transaction includes the stock movement, outstanding demand, delivery status, audit event and caller-scoped retry receipt. Claiming a job never reserves stock a second time.
 
 - Received = available + reserved + in transit + delivered.
 - A shelter cannot reduce demand below committed plus delivered quantities.
 - Only the assigned volunteer can confirm pickup and delivery. Release is possible only before pickup.
-- The pilot uses a single DynamoDB item per deployment. Writes are rejected at 380,000 serialized bytes. This bounds the demo but limits throughput and history. Before wider use, split receipts and history into separate records with transactional updates and pagination.
-- In-transit exceptions require manual reconciliation. Allocation is currently manual. Weather scoring, route recommendations and automated expiration are outside this build.
+- Each balance, request, assignment, driver, audit event, forecast and retry receipt is its own DynamoDB item. One conditional revision record guards atomic transactions. A revision-checked cache avoids redundant scans. Cold reads still scan the ledger with pagination and recheck its revision. This pilot is designed for modest traffic. Old single-item databases require migration to a fresh table. No live table has been changed.
+- A single approval supports up to 20 transfer lines. Larger plans must be reduced with manual reservations first. This keeps each transaction within 100 writes. The volunteer confirmation is the delivery record. In-transit exceptions require human review.
 
 ## API
 
@@ -42,16 +52,18 @@ All paths start with `/api/v1`. Responses are JSON. POST requests use URL-encode
 | --- | --- | --- |
 | GET /health | — | Public liveness |
 | GET /dashboard | — | Role-filtered operational data |
-| POST /receive | item, quantity | Coordinator |
-| POST /request | shelter, item, quantity | Shelter or coordinator |
+| POST /receive | item, quantity, centre | Coordinator |
+| POST /request | shelter, item, quantity, centre (zone), risk, hours | Shelter or coordinator |
 | POST /resize | id, quantity (new total) | Request owner or coordinator |
-| POST /reserve | id (request), quantity | Coordinator |
+| POST /reserve | id (request), quantity, centre | Coordinator |
+| POST /approve | id (dashboard plans.token) | Coordinator |
+| POST /weather | empty, throttled refresh | Coordinator |
 | POST /register | quantity (carrying capacity) | Volunteer |
 | POST /claim | id (assignment) | Registered volunteer |
 | POST /pickup, /deliver | id (assignment) | Assigned volunteer |
 | POST /cancel | id (assignment) | Coordinator or assigned volunteer |
 
-Item values are `blanket` and `jacket`. Quantities are integers from 1 through 10,000. Successful writes return a receipt with command, id and revision. Errors include 400 for invalid input, 401/403 for identity or permission failures, 404 for absent records, 409 for business conflicts, 413 for oversized forms, 503 for temporary unavailability and 507 for the pilot storage limit.
+Centre values are central (default), north, east, west, south or southwest. Risk ranges from 1 to 3 and hours from 1 to 72. Item values are `blanket` and `jacket`. Quantities are integers from 1 through 10,000. Successful writes return a receipt with command, id and revision. Errors include 400 for invalid input, 401/403 for identity or permission failures, 404 for absent records, 409 for business conflicts, 413 for oversized forms, 503 for temporary unavailability.
 
 ## Cloud configuration
 

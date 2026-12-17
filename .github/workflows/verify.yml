@@ -19,7 +19,7 @@ jobs:
           cache: maven
       - run: sh check.sh
       - run: java -cp target/check relay.Weather
-      - run: mvn -B verify
+      - run: mvn -B -U verify
         env:
           LOCAL_DYNAMO: "true"
   stack:
