@@ -1,0 +1,58 @@
+package relay;
+
+import java.util.List;
+import java.util.Random;
+
+import static relay.Operations.*;
+import static relay.Checks.check;
+
+/** A repeatable mix of donations, shortages, competing shelters and releases. */
+public final class InventoryChecks {
+    public static void main(String[] args) {
+        var rng = new Random(17);
+        var zones = Planner.zones.keySet().stream().sorted().toList();
+        var desk = new Actor("desk", Role.COORDINATOR);
+        for (int trial = 0; trial < 1000; trial++) {
+            var db = new Memory();
+            var ops = new Operations(db);
+            int expected = 0;
+            for (String item : List.of("blanket", "jacket")) {
+                int received = 0, requested = 0;
+                for (int i = 0; i < 8; i++) {
+                    boolean donation = rng.nextBoolean();
+                    int units = 1 + rng.nextInt(500);
+                    if (donation) received += units;
+                    else requested += units;
+                    String zone = zones.get(rng.nextInt(zones.size()));
+                    var cmd = new Command(donation ? "receive" : "request", "", item, "Shelter " + i,
+                            units, zone, 1 + rng.nextInt(3), 1 + rng.nextInt(72));
+                    ops.execute(desk, "input_" + item + i, cmd);
+                }
+                expected += Math.min(received, requested);
+            }
+            var before = db.read();
+            var plans = Planner.compare(before, now());
+            for (var plan : List.of(plans.recommended(), plans.first(), plans.largest())) {
+                check(plan.supplied() == expected);
+                check(plan.lines().stream().mapToInt(Planner.Line::quantity).sum() == expected);
+            }
+            if (expected == 0) continue;
+            var command = new Command("approve", plans.token(), "", "", 0);
+            var receipt = ops.execute(desk, "approval", command);
+            check(receipt.equals(ops.execute(desk, "approval", command)));
+            var after = db.read();
+            check(after.inventory().values().stream().mapToInt(Stock::reserved).sum() == expected);
+            check(after.requests().values().stream().mapToInt(Need::committed).sum() == expected);
+            for (var stock : after.inventory().values()) {
+                check(stock.available() >= 0 && stock.available() + stock.reserved() == stock.received());
+            }
+            for (var need : after.requests().values()) check(Planner.gap(need) >= 0);
+            for (String job : after.assignments().keySet()) {
+                ops.execute(desk, "release_" + job, new Command("cancel", job, "", "", 0));
+            }
+            check(db.read().inventory().equals(before.inventory()));
+            check(db.read().requests().equals(before.requests()));
+        }
+        System.out.println("PASS: 1000 seeded allocation scenarios, approval retries and release reconciliation");
+    }
+}

@@ -88,9 +88,9 @@ Validate with `sam validate --lint --region ap-south-1` and `sam build`. Deploym
 
 ## Verification
 
-- `sh check.sh` runs Java concurrency, authorization, isolation, lifecycle and validation checks without downloading dependencies.
+- `sh check.sh` runs Java concurrency, authorization, isolation, lifecycle and validation checks without downloading dependencies. It also checks inventory conservation across 1,000 reproducible allocation scenarios.
 - `mvn verify` checks Lambda payload handling. Set LOCAL_DYNAMO=true with DynamoDB Local listening on port 8000 to include persistence and concurrent claim checks.
-- From web, `npm run build` type-checks and bundles the client. After running the Java checks, stop any local servers and run `npm test` with Google Chrome installed for the six browser scenarios covering dispatch, multi-zone planning, capacity, connection recovery, keyboard navigation and request draft recovery.
+- From web, `npm run build` type-checks and bundles the client. After running the Java checks, stop any local servers and run `npm test` with Google Chrome installed for the seven browser scenarios covering dispatch, multi-zone planning, capacity, connection recovery, keyboard navigation, draft recovery and map outages.
 - GitHub Actions runs the above on pushes and pull requests. Cloud integration tests use synthetic authorizer claims and DynamoDB Local. Live Cognito sign-in, IAM and AWS latency need a deployed stack.
 
 ## Attribution
