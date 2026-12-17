@@ -1,5 +1,5 @@
 #!/bin/sh
 set -eu
 mkdir -p target/check
-java -m jdk.compiler/com.sun.tools.javac.Main -source 21 -target 21 -d target/check src/main/java/relay/Operations.java src/test/java/relay/Checks.java
+java -m jdk.compiler/com.sun.tools.javac.Main -source 21 -target 21 -d target/check src/main/java/relay/Operations.java src/main/java/relay/Api.java src/main/java/relay/Local.java src/test/java/relay/Checks.java
 java -cp target/check relay.Checks
