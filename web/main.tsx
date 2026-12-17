@@ -269,13 +269,19 @@ const date=(v:string|number)=>new Date(v).toLocaleString('en-IN',{day:'numeric',
 const time=(seconds:number)=>date(seconds*1000)
 
 function Network({data,centre,select}:{data:Board,centre:string,select:(z:string)=>void}){
+  const [street,setStreet]=useState(false)
   const z=data.zones[centre]
   const transfers=data.plans?.recommended.lines.filter(l=>l.centre===centre||data.requests[l.request].zone===centre)??[]
   const at=(k:string)=>Object.entries(data.requests).filter(([,r])=>r.zone===k)
   return <>
-    <p>Select a zone to see unfilled demand. Dashed lines show proposed transfers between zones. Locations are approximate.</p>
+    <div className="mapTools">
+      <div className="switch"><button aria-pressed={!street} onClick={()=>setStreet(false)}>Zone overview</button>
+      <button aria-pressed={street} onClick={()=>setStreet(true)}>Street map</button></div>
+      <label>Selected zone <select value={centre} onChange={e=>select(e.target.value)}>{Object.entries(data.zones).map(([key,v])=><option key={key} value={key}>{v.name}</option>)}</select></label>
+    </div>
+    <p>{street?'The marker shows the zone centre. Confirm the pickup and delivery addresses with the coordinator.':'Numbers show unfilled units. Dashed lines connect proposed transfers. The diagram is not to scale.'}</p>
     <section className="network">
-      <div className="map" aria-label="Delhi service zones">
+      {street?<Street zone={z} key={centre}/>:<div className="map" aria-label="Delhi service zones">
         <small>N ↑</small>
         <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
           <path d="M67 -4 C61 17 75 18 71 33 S63 49 76 62 S76 90 91 104" stroke="#b4ced2" strokeWidth="3" fill="none"/>
@@ -288,11 +294,15 @@ function Network({data,centre,select}:{data:Board,centre:string,select:(z:string
         {Object.entries(data.zones).map(([k,v])=><button key={k} data-zone={k} aria-pressed={centre===k}
           style={{left:position[k][0]+'%',top:position[k][1]+'%'}} onClick={()=>select(k)}>
             <b>{at(k).reduce((sum,[,r])=>sum+gap(r),0)}</b>{v.name}</button>)}
-      </div>
-      <div><small>UNMET UNITS BY ZONE</small><h2>{z.name}</h2>
+      </div>}
+      <div><small>ZONE SUMMARY</small><h2>{z.name}</h2>
         <p>{at(centre).reduce((n,[,r])=>n+gap(r),0)} units outstanding</p>
         <p>{Object.entries(data.inventory??{}).filter(([id])=>id.startsWith(centre+'/')||(centre==='central'&&!id.includes('/'))).reduce((n,[,v])=>n+v.available,0)} units in stock</p>
-        <Street zone={z} key={centre}/>
+        <div className="breakdown">{['blanket','jacket'].map(item=>{
+          const stock=data.inventory?.[centre==='central'?item:centre+'/'+item]?.available??0
+          const needed=at(centre).reduce((n,[,r])=>n+(r.item===item?gap(r):0),0)
+          return <div key={item}><b>{item==='blanket'?'Blankets':'Jackets'}</b><span>{needed} needed · {stock} available</span></div>
+        })}</div>
         <a target="_blank" rel="noreferrer" href={'https://www.openstreetmap.org/#map=14/'+z.lat+'/'+z.lon}>Open street map ↗</a>
         {transfers.length>0&&<section className="routes"><h3>Proposed transfers</h3>
           {transfers.map(l=>{
@@ -310,6 +320,7 @@ function Network({data,centre,select}:{data:Board,centre:string,select:(z:string
 
 function Landing(){
   const [step,choose]=useState(0)
+  const samples=[[12,0,0],[4,8,0],[4,0,8]][step]
   const steps=[
     ['Receive','Twelve blankets arrive','A coordinator logs a donation at Connaught Place. All 12 blankets are available.'],
     ['Reserve','Eight set aside for tonight','A shelter in Saket requests eight. The coordinator approves the transfer, leaving four for other shelters.'],
@@ -317,17 +328,23 @@ function Landing(){
   ]
   return <><header><Brand/><a className="enter" href="#desk">{local?'Open local demo':'Staff sign-in'} ↗</a></header>
     <main className="front">
-      <div><small>DELHI / WINTER RELIEF</small><h1>From a shelf<br/>to a shelter.</h1>
+      <div><small>DELHI / WINTER RELIEF</small><h1>From a shelf<br/>to a shelter<span className="stop">.</span></h1>
       <p>When a cold night sets in, see which Delhi shelters still need blankets, where to find them and who can deliver them.</p>
       <a className="enter" href="#desk">Open dispatch desk →</a></div>
       <figure aria-label="Illustration of folded winter blankets ready for dispatch">
         <svg viewBox="0 0 420 390" aria-hidden="true">
+          <defs>
+            <pattern id="weave" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L6 6M6 0L0 6" stroke="#fff" opacity=".17" strokeWidth=".8"/></pattern>
+            <linearGradient id="fold" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#281909" stopOpacity=".17"/><stop offset=".32" stopColor="white" stopOpacity=".05"/><stop offset=".72" stopColor="#291b13" stopOpacity=".12"/><stop offset="1" stopColor="#211021" stopOpacity=".32"/></linearGradient>
+          </defs>
           <circle cx="218" cy="196" r="181" fill="#e8d7bd"/>
           <ellipse cx="208" cy="323" rx="180" ry="22" fill="#413336" opacity=".13"/>
           {['#473852','#b95027','#ede3cf'].map((c,i)=><g key={c} transform={'translate('+(i%2?65:43)+' '+(250-i*79)+')'}>
             <path d="M32 0H278Q331 0 331 41T278 82H32Q0 82 0 41T32 0" fill={c} stroke="#413339" strokeWidth="2"/>
             <path d="M30 18H286Q310 18 310 40T286 63H31Q14 63 14 40T31 18" stroke="#2f2234" strokeOpacity=".5" fill="none" strokeWidth="2" strokeDasharray="4 4"/>
             <path d="M70 1V81M90 1V81" stroke={i===2?'#65455d':'#fff3dc'} strokeWidth="8"/>
+            <rect width="331" height="82" rx="39" fill="url(#weave)"/>
+            <rect width="331" height="82" rx="39" fill="url(#fold)"/>
             <path d="M165 0H226V82H165Z" fill="#f8efda" stroke="#503a35"/>
             <path d="M183 29l7 23 6-15 6 15 7-23" fill="none" stroke="#443452" strokeWidth="4"/>
           </g>)}
@@ -338,6 +355,10 @@ function Landing(){
       <section className="story" aria-label="Example delivery">
         <div><small>Follow a sample delivery</small><div className="steps">{steps.map(([label],i)=><button key={i} aria-pressed={step===i} onClick={()=>choose(i)}>0{i+1} {label}</button>)}</div></div>
         <div aria-live="polite"><div key={step} className="view"><h2>{steps[step][1]}</h2><p>{steps[step][2]}</p></div></div>
+        <div className="sample" aria-label="Sample blanket inventory">
+          <div className="swatches" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} className={i<samples[0]?'ready':samples[1]?'held':'arrived'}/>)}</div>
+          <div aria-live="polite" className="sampleCounts">{['Available','Reserved','Delivered'].map((name,i)=><span key={name}><b>{samples[i]}</b> {name}</span>)}</div>
+        </div>
       </section>
     </main></>
 }
@@ -424,11 +445,12 @@ function Journey({job,need,zones}:{job:Job,need:Need,zones:Board['zones']}){
 }
 
 function Street({zone}:{zone:Zone}){
-  const [open,toggle]=useState(false)
+
   const {lat,lon}=zone
   const bounds=[lon-.025,lat-.02,lon+.025,lat+.02].join(',')
-  return <div className="street"><button className="quiet" aria-expanded={open} onClick={()=>toggle(!open)}>{open?'Hide':'Show'} area map</button>
-    {open&&<iframe title={zone.name+' area map'} src={'https://www.openstreetmap.org/export/embed.html?bbox='+bounds+'&layer=mapnik&marker='+lat+','+lon}/>}</div>
+  return <div className="street"><iframe key={zone.name} title={zone.name+' area map'} referrerPolicy="no-referrer"
+    src={'https://www.openstreetmap.org/export/embed.html?bbox='+bounds+'&layer=mapnik&marker='+lat+','+lon}/>
+    <p>Map unavailable? Switch to Zone overview for stock and transfer details.</p></div>
 }
 
 createRoot(document.getElementById('root')!).render(<App/>)

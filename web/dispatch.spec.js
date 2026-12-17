@@ -188,3 +188,25 @@ test('draft recovery and summary shortcuts',async({page})=>{
   await button(/In stock/).click()
   await expect(page.getByRole('heading',{name:'Stock ledger'})).toBeVisible()
 })
+
+test('sample stock conservation and street map selection with a network outage',async({page})=>{
+  await page.setViewportSize({width:375,height:812})
+  await page.goto('/')
+  for(const [stage,counts] of [['01 Receive',[12,0,0]],['02 Reserve',[4,8,0]],['03 Deliver',[4,0,8]]]){
+    await page.getByRole('button',{name:stage}).click()
+    await expect(page.locator('.sampleCounts b')).toHaveText(counts.map(String))
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  }
+  await page.getByText('Open dispatch desk').click()
+  await page.getByRole('button',{name:'Network',exact:true}).click()
+  await page.route('https://www.openstreetmap.org/**',route=>route.abort())
+  await page.getByLabel('Selected zone').selectOption('south')
+  await page.getByRole('button',{name:'Street map',exact:true}).click()
+  await expect(page.locator('iframe')).toHaveAttribute('title','Saket area map')
+  await expect(page.locator('iframe')).toHaveAttribute('src',/marker=28.5245,77.2066/)
+  await page.getByLabel('Selected zone').selectOption('east')
+  await expect(page.locator('iframe')).toHaveAttribute('title','Anand Vihar area map')
+  await page.getByRole('button',{name:'Zone overview'}).click()
+  await expect(page.locator('iframe')).toHaveCount(0)
+  await expect(page.locator('.map button[aria-pressed=true]')).toContainText('Anand Vihar')
+})
