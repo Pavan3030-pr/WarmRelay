@@ -57,7 +57,7 @@ test('plan across zones and review shortages',async({page})=>{
   await expect(east.getByRole('spinbutton')).toHaveAttribute('max','5')
   await click('Network')
   await page.getByRole('button',{name:/Anand Vihar/}).click()
-  await expect(page.getByText('East House')).toBeVisible()
+  await expect(page.getByText('East House',{exact:true})).toBeVisible()
   await click('Allocation')
   await expect(page.getByRole('cell',{name:'First received',exact:true})).toBeVisible()
   await page.screenshot({animations:'disabled',path:'allocation.png',fullPage:true})
