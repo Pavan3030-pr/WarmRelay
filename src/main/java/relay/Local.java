@@ -34,7 +34,12 @@ public final class Local {
         return quote(v.toString());
     }
     public static void main(String[] args) throws Exception {
-        var api=new Api(new Memory());
+        var store=new Memory();
+        var api=new Api(store);
+        if(!"off".equals(System.getenv("WEATHER_TIMER"))) Executors.newSingleThreadScheduledExecutor().scheduleWithFixedDelay(()->{
+            try{new Operations(store).tick(Operations.now());}
+            catch(RuntimeException e){System.err.println("Maintenance will retry");}
+        },0,60,java.util.concurrent.TimeUnit.SECONDS);
         var server=HttpServer.create(new InetSocketAddress("127.0.0.1",8787),0);
         server.createContext("/api/v1/", x->{
             try(x) {

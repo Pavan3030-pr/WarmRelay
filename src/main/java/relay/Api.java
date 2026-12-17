@@ -24,9 +24,14 @@ public final class Api {
     private Map<String,Object> dashboard(Actor actor) {
         State state=store.read();
         var data=new LinkedHashMap<String,Object>();
+        data.put("zones",Planner.zones);
         data.put("revision",state.revision());
         data.put("actor",actor);
         if (actor.role()==Role.COORDINATOR) {
+            long now=Operations.now();
+            data.put("plans",Planner.compare(state,now));
+            data.put("forecast",state.forecast());
+            data.put("alerts",Operations.alerts(state,now));
             data.put("inventory",state.inventory());
             data.put("audit",state.audit());
             data.put("volunteers",state.volunteers());
@@ -40,7 +45,7 @@ public final class Api {
         state.requests().forEach((id,r)->{
             if (actor.role()==Role.COORDINATOR || (actor.role()==Role.SHELTER && r.owner().equals(actor.id()))
                 || jobs.values().stream().anyMatch(j->j.request().equals(id)))
-                needs.put(id,actor.role()==Role.VOLUNTEER ? new Need("",r.shelter(),r.item(),r.required(),r.committed(),r.delivered()) : r);
+                needs.put(id,actor.role()==Role.VOLUNTEER ? new Need("",r.shelter(),r.item(),r.required(),r.committed(),r.delivered(),r.zone(),r.risk(),r.deadline()) : r);
         });
         data.put("assignments",jobs);
         data.put("requests",needs);
@@ -58,14 +63,15 @@ public final class Api {
             String[] parts=pair.split("=",2);
             require(parts.length==2,400,"Expected form fields");
             String key=decode(parts[0]);
-            require(Set.of("id","item","shelter","quantity").contains(key)
+            require(Set.of("id","item","shelter","quantity","centre","risk","hours").contains(key)
                 && fields.put(key,decode(parts[1]))==null,400,"Unknown or duplicate field");
         }
         String id=fields.getOrDefault("id","");
         if (Set.of("claim","cancel","pickup","deliver","resize","reserve").contains(action))
             require(id.matches("[RA][1-9][0-9]{0,15}"),400,"Invalid record ID");
         return new Command(action,id,fields.getOrDefault("item",""),fields.getOrDefault("shelter",""),
-            Integer.parseInt(fields.getOrDefault("quantity","0")));
+            Integer.parseInt(fields.getOrDefault("quantity","0")),fields.getOrDefault("centre","central"),
+            Integer.parseInt(fields.getOrDefault("risk","2")),Integer.parseInt(fields.getOrDefault("hours","24")));
     }
 
     public Response handle(Actor actor,String method,String path,String body,String key) {
@@ -74,6 +80,12 @@ public final class Api {
             require(actor!=null,401,"Login required");
             if (method.equals("GET") && path.equals("/api/v1/dashboard")) return new Response(200,dashboard(actor));
             if (method.equals("POST") && path.matches("/api/v1/[a-z]+")) {
+                if(path.equals("/api/v1/weather")){
+                    require(actor.role()==Role.COORDINATOR,403,"Coordinator only");
+                    new Operations(store).refresh(Operations.now());
+                    return new Response(200,Map.of("id","Forecast checked","revision",store.read().revision()));
+                }
+                require(!path.endsWith("/expire"),403,"Scheduled action only");
                 var cmd=parse(path.substring("/api/v1/".length()),body);
                 return new Response(200,new Operations(store).execute(actor,key,cmd));
             }

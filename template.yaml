@@ -66,9 +66,13 @@ Resources:
       Policies:
         - Statement:
             - Effect: Allow
-              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Scan]
               Resource: !GetAtt Ledger.Arn
       Events:
+        Reconcile:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
         Operations:
           Type: HttpApi
           Properties:

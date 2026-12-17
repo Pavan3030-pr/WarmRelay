@@ -18,6 +18,7 @@ jobs:
           java-version: '21'
           cache: maven
       - run: sh check.sh
+      - run: java -cp target/check relay.Weather
       - run: mvn -B verify
         env:
           LOCAL_DYNAMO: "true"
