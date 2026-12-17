@@ -61,6 +61,7 @@ function Desk({role}:{role:string}){
   const [data,setData]=useState<Board>()
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  const [offline,setOffline]=useState(false)
   const [notice,setNotice]=useState('')
   const [pane,setPane]=useState('Dispatch')
   const [centre,setCentre]=useState('central')
@@ -94,9 +95,10 @@ function Desk({role}:{role:string}){
         const receipt=await request(action,body,key)
         retry.current.delete(fingerprint)
         if(action!=="resize") formElement?.reset()
-        setNotice('Saved · '+receipt.id+' · revision '+receipt.revision)
+        const messages:Record<string,string>={receive:'Stock received',request:'Request added',register:'Capacity registered',reserve:'Stock reserved',resize:'Request updated',approve:'Transfers approved',cancel:'Supplies released',claim:'Delivery claimed',pickup:'Pickup recorded',deliver:'Delivery confirmed',weather:'Forecast checked'}
+        setNotice((messages[action]??'Saved')+' · '+receipt.id)
       }
-      setData(await request('dashboard'));setStamp(Date.now())
+      setData(await request('dashboard'));setOffline(false);setStamp(Date.now())
     } catch(e){setError(e instanceof Error?e.message:'Could not reach the desk. Please refresh.')}
     finally {lock.current=false;setBusy(false)}
   }
@@ -106,8 +108,8 @@ function Desk({role}:{role:string}){
       if(lock.current || document.hidden)return
       try{
         const fresh:Board=await request('dashboard')
-        if(!lock.current){setData(old=>old && old.revision>fresh.revision?old:fresh);setStamp(Date.now())}
-      }catch{setError('Updates paused. Check your connection and refresh.')}
+        if(!lock.current){setData(old=>old && old.revision>fresh.revision?old:fresh);setOffline(false);setStamp(Date.now())}
+      }catch{setOffline(true)}
     },60000)
     return ()=>clearInterval(timer)
   },[])
@@ -117,41 +119,43 @@ function Desk({role}:{role:string}){
     if(action!=='cancel'||window.confirm('Release '+id+' and return its supplies to available stock?')) void load(action,{id})
   }}>{label}</button>
   function form(action:string,label:string,children?:ReactNode,id='',max=10000,initial?:number){
-    return <form onSubmit={e=>{
+    return <form className={action} onSubmit={e=>{
       e.preventDefault()
       const formElement=e.currentTarget
       const fields=Object.fromEntries(new FormData(formElement)) as Record<string,string>
       void load(action,{...fields,id},formElement)
-    }}>{children}<input type="number" name="quantity" min="1" max={max} required defaultValue={initial} aria-label={label+' quantity '+id} placeholder="Qty"/>
+    }}>{children}<label>{action==='register'?'Units you can carry':action==='resize'?'Total needed':'Quantity'}<input type="number" name="quantity" min="1" max={max} required defaultValue={initial} aria-label={label+' quantity '+id} placeholder="Qty"/></label>
       <button disabled={busy}>{label}</button></form>
   }
-  const items=<select name="item" aria-label="Supply"><option value="blanket">Blankets</option><option value="jacket">Jackets</option></select>
-  const zones=(label:string,options?:string[])=><select name="centre" aria-label={label}>{(options??Object.keys(data?.zones??{}).sort()).map(k=><option key={k} value={k}>{data?.zones[k].name}</option>)}</select>
+  const items=<label>Supply<select name="item" aria-label="Supply"><option value="blanket">Blankets</option><option value="jacket">Jackets</option></select></label>
+  const zones=(label:string,options?:string[])=><label>{label}<select name="centre" aria-label={label}>{(options??Object.keys(data?.zones??{}).sort()).map(k=><option key={k} value={k}>{data?.zones[k].name}</option>)}</select></label>
   const entries=Object.entries(data?.requests??{}).sort(([a,x],[b,y])=>y.risk-x.risk||x.deadline-y.deadline||a.localeCompare(b))
   const jobs=Object.entries(data?.assignments??{}).sort(([a],[b])=>Number(b.slice(1))-Number(a.slice(1)))
+  const remaining=(data?.capacity??0)-jobs.reduce((count,[,j])=>count+(['CLAIMED','IN_TRANSIT'].includes(j.status)?j.quantity:0),0)
+  const matches=entries.filter(([,r])=>(r.shelter+' '+data?.zones[r.zone].name).toLowerCase().includes(filter.trim().toLowerCase()))
   const stock=(k:string,item:string)=>data?.inventory?.[k==='central'?item:k+'/'+item]
   const alerts=data?.alerts??[]
   const f=data?.forecast
   const plans=data?.plans
   const menu=admin?['Dispatch','Allocation','Network','Stock','Activity']:driver?['Deliveries']:['Requests']
-  const title=driver?'Delivery board':admin?({Dispatch:'Operations desk',Stock:'Stock ledger',Network:'Shelter network',Allocation:'Allocation review',Activity:'Activity log'} as Record<string,string>)[pane]:'Shelter requests'
+  const title=!data?'Connecting to desk':driver?'Delivery board':admin?({Dispatch:'Operations desk',Stock:'Stock ledger',Network:'Shelter network',Allocation:'Allocation review',Activity:'Activity log'} as Record<string,string>)[pane]:'Shelter requests'
   const shortage=entries.reduce((n,[,r])=>n+gap(r),0)
-  const show=(p:string)=>{setPane(p);setFilter('');setNotice('')}
+  const show=(p:string)=>{setError('');setPane(p);setFilter('');setNotice('')}
   return <div className="shell">
-    <nav aria-label="Workspace"><small>WORKSPACE</small>{menu.map((p,i)=><button key={p} aria-pressed={p===pane||!admin} onClick={()=>show(admin?p:'Dispatch')}><span>0{i+1}</span>{p}</button>)}
+    <nav aria-label="Workspace" hidden={!data}><small>WORKSPACE</small>{menu.map((p,i)=><button key={p} aria-pressed={p===pane||!admin} onClick={()=>show(admin?p:'Dispatch')}><span>0{i+1}</span>{p}</button>)}
       {admin && <div className="rail"><small>DELHI / IST</small><p>6 collection zones</p><p>Updated {time(stamp/1000)}</p></div>}
     </nav>
     <main>
       <small>DELHI &nbsp; / &nbsp; {data?.actor.role??'WORKSPACE'}</small>
       <div className="title"><h1>{title}</h1><button className="quiet" disabled={busy} onClick={()=>load()}>Refresh ↻</button></div>
-      {error&&<p role="alert">{error}</p>}<div role="status">{busy?'Updating…':notice}</div>
+      {offline&&<p role="alert">Updates paused. Showing data from {time(stamp/1000)} IST. Refresh to reconnect.</p>}{error&&<p role="alert">{error}</p>}<div role="status">{busy?'Updating…':notice}</div>
       {data&&<>
         {admin && alerts.length>0 && <details className="alerts"><summary>{alerts.length} operational {alerts.length===1?'alert':'alerts'} · {alerts[0]}</summary>
           {alerts.slice(1).map((x,i)=><p key={i}>{x}</p>)}<p>Updated with each refresh. Open deliveries expire after one hour.</p></details>}
         {pane==='Stock'&&<>
           <h2>Receive supplies</h2>{form('receive','Receive',<>{zones('Receiving centre')}{items}</>)}
           <h2>By collection centre</h2>
-          {Object.keys(data.inventory??{}).length?<div className="scroll"><table><thead><tr>{['Centre','Item','Available','Reserved','In transit','Delivered'].map(x=><th key={x}>{x}</th>)}</tr></thead>
+          {Object.keys(data.inventory??{}).length?<div className="scroll" tabIndex={0}><table><thead><tr>{['Centre','Item','Available','Reserved','In transit','Delivered'].map(x=><th key={x}>{x}</th>)}</tr></thead>
           <tbody>{Object.entries(data.inventory??{}).sort(([a],[b])=>a.localeCompare(b)).map(([id,s])=>{
             const [z,item]=id.includes('/')?id.split('/'):['central',id]
             return <tr key={id}><td>{data.zones[z].name}</td><td>{item}</td><td>{s.available}</td><td>{s.reserved}</td><td>{s.transit}</td><td>{s.delivered}</td></tr>
@@ -178,27 +182,28 @@ function Desk({role}:{role:string}){
           })}
           <details><summary>How are transfers ranked?</summary><p>Up to 30 points each for exposure and unmet share, 25 for deadline and 15 for cold adjusted by exposure. When possible, a first pass shares up to half the pool equally, with at least one unit per request. Remaining stock goes to higher scores first, from the nearest available centre. These are planning assumptions.</p></details>
           <h2>Compare strategies</h2><p>Same stock and demand. High exposure counts units assigned to requests marked high. Distances sum straight-line zone estimates per transfer.</p>
-          <div className="scroll"><table><thead><tr><th>Method</th><th>Units</th><th>High exposure</th><th>Requests served</th><th>km</th></tr></thead>
+          <div className="scroll" tabIndex={0}><table><thead><tr><th>Method</th><th>Units</th><th>High exposure</th><th>Requests served</th><th>km</th></tr></thead>
           <tbody>{[plans.recommended,plans.first,plans.largest].map(p=><tr key={p.strategy}><td>{p.strategy}</td><td>{p.supplied}</td><td>{p.urgentUnits}</td><td>{p.reached}</td><td>{p.km}</td></tr>)}</tbody></table></div>
         </>}
         {pane==='Dispatch'&&<>
           {admin&&<aside><div><b>{shortage}</b> units still needed</div>
             <div><b>{jobs.filter(([,j])=>j.status==='OPEN').length}</b> awaiting a volunteer</div>
             <button onClick={()=>show('Allocation')}>Review allocation →</button></aside>}
-          {driver?(data.capacity?<p>Carrying capacity · {data.capacity} units</p>:form('register','Register capacity')):<>
+          {driver?(data.capacity?<aside><div><b>{remaining} of {data.capacity}</b> units free</div><span>{data.capacity-remaining} assigned</span></aside>:form('register','Register capacity')):<>
             <h2>New request</h2>
-            {form('request','Add request',<><input name="shelter" aria-label="Shelter name" maxLength={80} placeholder="Shelter name" required/>{zones('Shelter zone')}{items}
-              <select name="risk" defaultValue="2" aria-label="Exposure"><option value="1">Low exposure</option><option value="2">Medium exposure</option><option value="3">High exposure</option></select>
-              <select name="hours" defaultValue="24" aria-label="Deadline">{[3,6,12,24,48,72].map(h=><option key={h} value={h}>Within {h}h</option>)}</select></>)}
+            {form('request','Add request',<><label>Shelter name<input name="shelter" aria-label="Shelter name" maxLength={80} placeholder="Enter name" required/></label>{zones('Shelter zone')}{items}
+              <label>Exposure<select name="risk" defaultValue="2" aria-label="Exposure"><option value="1">Low exposure</option><option value="2">Medium exposure</option><option value="3">High exposure</option></select></label>
+              <label>Deadline<select name="hours" defaultValue="24" aria-label="Deadline">{[3,6,12,24,48,72].map(h=><option key={h} value={h}>Within {h}h</option>)}</select></label></>)}
             <div className="title row"><h2>Demand by shelter</h2>{entries.length>0&&<input type="search" value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Find shelter" placeholder="Find shelter or zone"/>}</div>
             {!entries.length&&<p>Record a shelter’s needs above. Supplies are reserved only after approval.</p>}
-            {entries.filter(([,r])=>(r.shelter+' '+data.zones[r.zone].name).toLowerCase().includes(filter.toLowerCase())).map(([id,r])=>{
+            {entries.length>0&&!matches.length&&<p>No matching shelters. <button className="quiet" onClick={()=>setFilter('')}>Clear search</button></p>}
+            {matches.map(([id,r])=>{
               const choices=Object.keys(data.zones).filter(k=>stock(k,r.item)?.available)
               return <article key={id}><div><b>{r.shelter}</b> · {id} · {data.zones[r.zone].name}
                 <p>{r.required} {r.item}{r.required===1?'':'s'} · {gap(r)} outstanding · {r.committed} allocated · {r.delivered} delivered</p>
                 <p>{risk[r.risk]} exposure · due {time(r.deadline)} IST</p>
                 <div className="meter" aria-hidden="true"><i style={{width:100*r.delivered/r.required+'%'}}/><em style={{width:100*r.committed/r.required+'%'}}/></div></div>
-                {admin?(gap(r)===0?<span className="tag">{r.committed?'Fully allocated':'Delivered'}</span>:choices.length?form('reserve','Reserve',<select name="centre" aria-label={'Source '+id}>{choices.map(k=><option key={k} value={k}>{data.zones[k].name} · {stock(k,r.item)?.available}</option>)}</select>,id,gap(r)):'Awaiting stock'):form('resize','Update total',null,id,10000,r.required)}</article>
+                {admin?(gap(r)===0?<span className="tag">{r.committed?'Fully allocated':'Delivered'}</span>:choices.length?form('reserve','Reserve',<label>Source · available<select name="centre" aria-label={'Source '+id}>{choices.map(k=><option key={k} value={k}>{data.zones[k].name} · {stock(k,r.item)?.available}</option>)}</select></label>,id,gap(r)):'Awaiting stock'):form('resize','Update total',null,id,10000,r.required)}</article>
             })}
           </>}
           {(driver||admin)&&<><h2>Deliveries</h2>
@@ -207,8 +212,8 @@ function Desk({role}:{role:string}){
               const r=data.requests[j.request]
               return <article key={id}><div><b>{data.zones[j.centre].name} → {r.shelter}</b> · {id}<p>{j.quantity} {r.item}{j.quantity===1?'':'s'} · {data.zones[r.zone].name} · {j.request}</p>
               {j.status==='OPEN'&&<p>Claim by {time(j.expires)} IST</p>}</div>
-              <span className="tag">{{OPEN:'Awaiting volunteer',CLAIMED:'Ready for pickup',IN_TRANSIT:'In transit',DELIVERED:'Delivered',CANCELLED:'Released'}[j.status]}</span>
-              <div className="actions">{driver&&j.status==='OPEN'&&data.capacity>0&&button('claim',id,'Claim')}
+              <span className={"tag "+j.status}>{{OPEN:'Awaiting volunteer',CLAIMED:'Ready for pickup',IN_TRANSIT:'In transit',DELIVERED:'Delivered',CANCELLED:'Released'}[j.status]}</span>
+              <div className="actions">{driver&&j.status==='OPEN'&&data.capacity>0&&(stamp/1000>=j.expires?<p>Claim window closed</p>:remaining<j.quantity?<p>Needs {j.quantity} units of capacity · {remaining} free</p>:button('claim',id,'Claim'))}
               {driver&&j.status==='CLAIMED'&&button('pickup',id,'Pick up')}
               {driver&&j.status==='IN_TRANSIT'&&button('deliver',id,'Confirm delivery')}
               {(j.status==='CLAIMED'||(admin&&j.status==='OPEN'))&&button('cancel',id,'Release')}</div></article>
@@ -231,8 +236,8 @@ function Network({data,centre,select}:{data:Board,centre:string,select:(z:string
     <section className="network">
       <div className="map" aria-label="Delhi service zones">
         <small>N ↑</small>
-        {Object.entries(data.zones).map(([k,v])=><button key={k} aria-pressed={centre===k}
-          style={{left:(15+(v.lon-77.046)*255)+'%',top:(15+(28.67-v.lat)*480)+'%'}} onClick={()=>select(k)}>
+        {Object.entries(data.zones).map(([k,v])=><button key={k} data-zone={k} aria-pressed={centre===k}
+          style={{left:(15+(v.lon-77.046)*255)+'%',top:(13+(28.67-v.lat)*495)+'%'}} onClick={()=>select(k)}>
             <b>{at(k).reduce((sum,[,r])=>sum+gap(r),0)}</b>{v.name}</button>)}
       </div>
       <div><small>UNMET UNITS BY ZONE</small><h2>{z.name}</h2>

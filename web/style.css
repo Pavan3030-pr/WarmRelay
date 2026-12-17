@@ -94,3 +94,55 @@ figcaption{text-align:center;font:13px monospace;color:#634c41}
   .title.row input{width:100%}
   aside button{width:100%}
 }
+.shell nav[hidden]{visibility:hidden}
+.shell form{align-items:end;gap:14px}
+.shell form label{display:grid;gap:6px;min-width:0;color:#514752;font-size:13px;font-weight:600;margin:0}
+.shell form :is(select,input){min-width:0;width:100%;font-weight:400;color:#2c2635;padding-inline:10px}
+.shell main form:is(.request,.receive){display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 150px;padding:20px}
+.request label:first-child{grid-column:span 2}
+.shell article form label:last-of-type{width:100px}
+.shell article form.reserve label:first-child{width:210px}
+.shell article form{max-width:100%}
+.shell .register label{width:200px}
+.shell .title + [role=status]{margin-bottom:14px}
+.shell [role=status]:not(:empty){padding:8px 12px;background:#ebe5ef;color:#443452}
+.shell [role=status]:empty{min-height:0}
+.tag.DELIVERED{background:#e4dfea;color:#413051}
+.tag.CANCELLED{background:#ece9e3;color:#514c47}
+.tag.IN_TRANSIT,.tag.CLAIMED{background:#f4dcc9;color:#753317}
+.tag[class*=" "]:before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin-right:7px;vertical-align:2px}
+article>div{min-width:0}
+article .actions:empty{display:none}
+button:disabled{cursor:not-allowed}
+.map button:focus-visible{outline-offset:0}
+.map b{min-width:38px;width:fit-content;padding:0 5px}
+@media(max-width:1080px){
+ .shell main form:is(.request,.receive){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .request button{grid-column:span 2}
+}
+@media(max-width:700px){
+ .shell main form:is(.request,.receive){gap:12px;padding:14px}
+ .shell form :is(select,input){font-size:16px}
+ .shell article form.reserve label:first-child{flex-basis:100%;width:100%}
+ .shell article form>*{flex:1 1 94px}
+ .shell nav{flex-wrap:wrap;gap:2px;justify-content:space-between}
+ .shell nav button{padding:6px;font-size:14px}
+ .shell main{padding-top:20px}
+ .shell h1{font-size:30px}
+ .shell .title.row{gap:12px}
+ .shell .title.row input{font-size:16px}
+ .shell aside{padding:14px}
+}
+@media(max-width:510px){
+ .shell main form:is(.request,.receive){grid-template-columns:1fr}
+ .shell form.request>*{grid-column:auto}
+ .shell nav{justify-content:flex-start}
+ .shell nav button{flex:auto}
+ .shell .register>*{flex-basis:100%}
+}
+@media(max-width:440px){
+ .map button[data-zone=north]{left:54%!important;top:12%!important}
+ .map button[data-zone=central]{left:54%!important;top:40%!important}
+ .map button[data-zone=east]{left:85%!important;top:27%!important}
+ .map button[data-zone=west]{left:24%!important}
+}

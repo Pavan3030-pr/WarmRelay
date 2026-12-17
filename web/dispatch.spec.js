@@ -62,3 +62,42 @@ test('plan across zones and review shortages',async({page})=>{
   await click('Dispatch')
   await expect(page.getByText('Awaiting volunteer',{exact:true}).first()).toBeVisible()
 })
+
+test('narrow screens, empty search, recovery and capacity guidance',async({page})=>{
+  const click=name=>page.getByRole('button',{name:new RegExp(name+'$')}).click()
+  await page.setViewportSize({width:320,height:740})
+  await page.goto('/#desk')
+  await expect(page.getByLabel('Shelter name')).toBeVisible()
+  await page.getByLabel('Shelter name').fill('River Centre')
+  await page.getByLabel('Add request quantity').fill('123')
+  await click('Add request')
+  await expect(page.getByText('River Centre',{exact:true})).toBeVisible()
+  await page.getByLabel('Find shelter').fill('nonexistent')
+  await click('Clear search')
+  await expect(page.getByText('River Centre',{exact:true})).toBeVisible()
+  for(const name of ['Network','Allocation','Stock','Activity','Dispatch']){
+    await click(name)
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    if(name==='Network'){
+      const boxes=await page.locator('.map button').evaluateAll(bs=>bs.map(b=>b.getBoundingClientRect().toJSON()))
+      expect(boxes.length).toBe(6)
+      for(const [i,b] of boxes.entries())for(const c of boxes.slice(i+1))
+        expect(b.right<=c.left||c.right<=b.left||b.bottom<=c.top||c.bottom<=b.top).toBeTruthy()
+      await page.screenshot({path:'zones.png',fullPage:true})
+    }
+  }
+  await click('Stock')
+  await page.getByLabel('Receive quantity').fill('123')
+  await click('Receive')
+  await expect(page.getByRole('status')).toContainText('Stock received')
+  await click('Dispatch')
+  const row=page.locator('article').filter({hasText:'River Centre'}).first()
+  await row.getByRole('spinbutton').fill('123')
+  await row.getByRole('button',{name:'Reserve'}).click()
+  await expect(page.getByRole('status')).toContainText('Stock reserved')
+  await page.getByLabel('Demo role').selectOption('VOLUNTEER')
+  const register=page.getByLabel('Register capacity quantity')
+  await expect(page.getByRole('heading',{name:'Delivery board'})).toBeVisible()
+  if(await register.count()){await register.fill('10');await click('Register capacity')}
+  await expect(page.getByText(/Needs 123 units of capacity/)).toBeVisible()
+})
