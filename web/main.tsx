@@ -194,6 +194,7 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
   const alerts=data?.alerts??[]
   const f=data?.forecast
   const plans=data?.plans
+  const alternative=plans && (plans.first.urgentUnits>=plans.largest.urgentUnits?plans.first:plans.largest)
   const menu=admin?['Dispatch','Allocation','Network','Stock','Activity']:driver?['Deliveries']:['Requests']
   const title=!data?'Connecting to desk':driver?'Delivery board':admin?({Dispatch:'Operations desk',Stock:'Stock ledger',Network:'Shelter network',Allocation:'Allocation review',Activity:'Activity log'} as Record<string,string>)[pane]:'Shelter requests'
   const shortage=entries.reduce((n,[,r])=>n+gap(r),0)
@@ -249,10 +250,16 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
             {local&&waiting>0?<button onClick={()=>switchRole('VOLUNTEER')}>Open volunteer board</button>:
               <button onClick={()=>show(waiting||underway.length||!entries.length?'Dispatch':shortage?'Stock':'Activity')}>{waiting||underway.length?'View dispatch':!entries.length?'Open requests':shortage?'Receive supplies':'Review handoffs'}</button>}
           </section>:<>
+          {alternative&&alternative.urgentUnits>plans.recommended.urgentUnits&&
+            <section className="impact" aria-label="Allocation tradeoff">
+              <b>Review high-exposure coverage</b>
+              <p>{alternative.strategy} would cover {alternative.urgentUnits} high-exposure units. Priority covers {plans.recommended.urgentUnits} while sharing stock across {plans.recommended.reached} requests. Check the deadlines before approving.</p>
+              <button className="quiet" onClick={()=>show('Dispatch')}>Reserve manually</button>
+            </section>}
           <div className="title"><h2>Proposed transfers</h2>
           <button disabled={busy||!plans.recommended.lines.length||plans.recommended.lines.length>20} onClick={()=>load('approve',{id:plans.token})}>Approve {plans.recommended.supplied} units</button></div>
           <p>{shortage-plans.recommended.supplied} units would remain unmet. Only unreserved demand is considered.</p>
-          {plans.recommended.urgentUnits!==plans.first.urgentUnits&&<p className="impact">High-exposure requests would receive <b>{plans.recommended.urgentUnits} units</b> under this plan, compared with <b>{plans.first.urgentUnits}</b> in arrival order.</p>}
+          {alternative&&alternative.urgentUnits<=plans.recommended.urgentUnits&&plans.recommended.urgentUnits!==plans.first.urgentUnits&&<p className="impact">High-exposure requests would receive <b>{plans.recommended.urgentUnits} units</b> under this plan, compared with <b>{plans.first.urgentUnits}</b> in arrival order.</p>}
           {plans.recommended.lines.length>20&&<p>More than 20 transfers. Reserve some individually before approving.</p>}
 
           {plans.recommended.lines.map(l=>{
@@ -263,8 +270,8 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
           })}
           <details><summary>How are transfers ranked?</summary><p>Up to 30 points each for exposure and unmet share, 25 for deadline and 15 for cold adjusted by exposure. When possible, a first pass shares up to half the pool equally, with at least one unit per request. Remaining stock goes to higher scores first, from the nearest available centre. These are planning assumptions.</p></details>
           <h2>Compare strategies</h2><Comparison plans={plans} demand={shortage}/><p>Same stock and demand. High exposure counts units assigned to requests marked high. Distances sum straight-line zone estimates per transfer.</p>
-          <div className="scroll" tabIndex={0}><table><thead><tr><th>Method</th><th>Units</th><th>High exposure</th><th>Requests served</th><th>km</th></tr></thead>
-          <tbody>{[plans.recommended,plans.first,plans.largest].map(p=><tr key={p.strategy}><td>{p.strategy}</td><td>{p.supplied}</td><td>{p.urgentUnits}</td><td>{p.reached}</td><td>{p.km}</td></tr>)}</tbody></table></div>
+          <div className="scroll" tabIndex={0}><table><thead><tr><th>Method</th><th>Units</th><th>High exposure</th><th>Requests served</th><th>Transfers</th><th>km</th></tr></thead>
+          <tbody>{[plans.recommended,plans.first,plans.largest].map(p=><tr key={p.strategy}><td>{p.strategy}</td><td>{p.supplied}</td><td>{p.urgentUnits}</td><td>{p.reached}</td><td>{p.lines.length}</td><td>{p.km}</td></tr>)}</tbody></table></div>
           </>}
         </>}
         {pane==='Dispatch'&&<>

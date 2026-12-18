@@ -14,6 +14,8 @@ The coordinator can approve the plan or reserve supplies manually. Volunteers cl
 
 In the demo, a second donation of 12 blankets closes the gap. After three deliveries, Night Haven has 12 and River House has 16. The browser test checks each handoff against the backend and confirms that no stock is left in transit.
 
+Across 1,000 synthetic scenarios, priority allocated 80.0% of high-exposure demand against 69.1% for arrival order, at the cost of more transfers. In 124 scenarios arrival order covered more high-exposure units. WarmRelay flags such tradeoffs before approval and lets the coordinator reserve manually. These figures measure planned allocation, not field outcomes.
+
 ## Where AWS fits
 
 Amazon Corretto 21 runs the Java service on Render. AWS SAM defines the separate Lambda, API Gateway, Cognito and DynamoDB deployment. Automated tests exercise the AWS SDK against DynamoDB Local, including 100 drivers racing to claim one assignment. The public React demo on Vercel uses temporary practice sessions and simulated roles. No real shelter records or live AWS cloud deployment are used.

@@ -6,6 +6,20 @@ Winter relief dispatch for six Delhi collection zones. A coordinator receives do
 
 **[Try WarmRelay](https://warmrelay.vercel.app/) · [Read the submission](SUBMISSION.md) · [View the case study and demo chapters](REVIEW.md) · [Check the runtime](https://warmrelay.onrender.com/api/v1/health)**
 
+## What does prioritisation change?
+
+In 1,000 synthetic scenarios with the same supplies and requests for each strategy, priority allocated 80.0% of high-exposure demand, compared with 69.1% for arrival order. It also required more transfers. All three methods allocated the same total stock.
+
+| Strategy | High-exposure units allocated out of 677,527 | Requests receiving at least one unit | Transfers |
+| --- | ---: | ---: | ---: |
+| Priority | 542,141 | 7,960 | 10,647 |
+| Arrival order | 468,461 | 6,058 | 8,740 |
+| Largest gap | 462,282 | 5,350 | 8,038 |
+
+Priority covered more high-exposure units than arrival order in 417 scenarios, tied in 459 and covered fewer in 124. The allocation screen flags a better high-exposure alternative and lets the coordinator reserve manually. The comparison counts proposed transfers, not completed trips or people helped.
+
+Reproduce with `sh check.sh` on Java 21. [InventoryChecks](src/test/java/relay/InventoryChecks.java) uses seed 17, two supply types, six zones and 16 random operations per scenario without live weather. The test recalculates coverage from individual transfers and checks stock conservation after approval and release. Field validation is still needed.
+
 ## Try the 16-blanket scenario
 
 Vercel serves the landing page independently. The free Render API may need a moment to wake up when you open the desk. Use fictional data only. No signup is required.

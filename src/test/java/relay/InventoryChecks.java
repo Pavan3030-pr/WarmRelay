@@ -12,6 +12,8 @@ public final class InventoryChecks {
         var rng = new Random(17);
         var zones = Planner.zones.keySet().stream().sorted().toList();
         var desk = new Actor("desk", Role.COORDINATOR);
+        int[] high = new int[3], reached = new int[3], transfers = new int[3];
+        int totalHigh=0, more=0, less=0;
         for (int trial = 0; trial < 1000; trial++) {
             var db = new Memory();
             var ops = new Operations(db);
@@ -32,7 +34,19 @@ public final class InventoryChecks {
             }
             var before = db.read();
             var plans = Planner.compare(before, now());
+            totalHigh+=before.requests().values().stream().filter(r->r.risk()==3).mapToInt(Need::required).sum();
+            int delta=plans.recommended().urgentUnits()-plans.first().urgentUnits();
+            if(delta>0)more++;
+            if(delta<0)less++;
+            int index=0;
             for (var plan : List.of(plans.recommended(), plans.first(), plans.largest())) {
+                int covered=plan.lines().stream().filter(l->before.requests().get(l.request()).risk()==3)
+                    .mapToInt(Planner.Line::quantity).sum();
+                check(covered==plan.urgentUnits());
+                check(plan.lines().stream().map(Planner.Line::request).distinct().count()==plan.reached());
+                high[index]+=covered;
+                reached[index]+=plan.reached();
+                transfers[index++]+=plan.lines().size();
                 check(plan.supplied() == expected);
                 check(plan.lines().stream().mapToInt(Planner.Line::quantity).sum() == expected);
             }
@@ -53,6 +67,10 @@ public final class InventoryChecks {
             check(db.read().inventory().equals(before.inventory()));
             check(db.read().requests().equals(before.requests()));
         }
+        System.out.printf("High-exposure demand %d. Priority vs arrival order: %d higher, %d equal, %d lower%n",
+            totalHigh,more,1000-more-less,less);
+        for(int i=0;i<3;i++)System.out.printf("%s | high-exposure units %d | requests reached %d | transfers %d%n",
+            List.of("Priority","Arrival order","Largest gap").get(i),high[i],reached[i],transfers[i]);
         System.out.println("PASS: 1000 seeded allocation scenarios, approval retries and release reconciliation");
     }
 }
