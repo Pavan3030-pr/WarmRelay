@@ -4,6 +4,39 @@
 
 Winter relief dispatch for six Delhi collection zones. A coordinator receives donations and reserves stock against shelter requests. Volunteers claim a delivery, pick it up and confirm arrival. The desk can trace each change back to the actor, quantity and time.
 
+**[Try WarmRelay](https://warmrelay.onrender.com/) · [View the case study and demo plan](REVIEW.md) · [Check the runtime](https://warmrelay.onrender.com/api/v1/health)**
+
+## Try the 16-blanket scenario
+
+The free demo may take a moment to wake up. Use fictional data only. No signup is required.
+
+1. Open the dispatch desk and choose **Allocation**. Compare high-exposure coverage across three approaches. Approve the 16 units.
+2. Switch to **Volunteer**. Register capacity 20, claim one delivery and confirm pickup and arrival.
+3. Switch back to **Coordinator**. Review **Stock** and **Activity**. **Reset demo** starts the scenario again.
+
+Each session has a separate in-memory ledger with a cap of 200 revisions. Idle desks expire after 30 minutes. Automatic refresh keeps an open, visible desk active. A service restart clears the ledgers. The hosted demo checks expiry on requests and shares an hourly regional forecast. Manual forecast refresh is for local and staff deployments.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  B[React dispatch desk] -->|Public demo| D[Render · Amazon Corretto 21]
+  D --> M[Per-session memory]
+  D --> P[Java allocation and handoff rules]
+  D --> W[Open-Meteo · Delhi]
+  subgraph Optional AWS stack
+    C[Cognito] --> G[API Gateway]
+    G --> L[Java Lambda]
+    E[EventBridge] --> L
+    L --> T[DynamoDB]
+  end
+  B -. Staff build .-> G
+  L --> P
+  L --> W
+```
+
+The hosted demo uses the AWS open-source Java distribution. The optional AWS stack is defined and build-tested separately. For a self-hosted rehearsal, build the Dockerfile from the repository root and expose port 8080. Render uses manual deployments so only reviewed revisions go live.
+
 ## Product tour
 
 ![WarmRelay home and sample delivery](docs/home.png)
@@ -87,6 +120,8 @@ The SAM template defines a Java 21 Lambda, HTTP API, Cognito pool with invitatio
 Validate with `sam validate --lint --region ap-south-1` and `sam build`. Deployment requires an authorized AWS account and may incur charges. For a deployment use `sam deploy --guided`, invite users, assign each to one group and set VITE_POOL_ID and VITE_CLIENT_ID from stack outputs before building the web app. Serve web/dist over HTTPS with a same-origin reverse proxy forwarding /api/v1/* to the Endpoint output, including Authorization, Idempotency-Key and form bodies. Disable API caching. The table is retained on stack deletion. Hosting, DNS and live cloud verification are separate from building this stack.
 
 ## Verification
+
+The rehearsal job builds a separate client with VITE_REHEARSAL enabled. It checks isolated sessions, denied writes, mobile handoff, reset and the 12-versus-0 allocation comparison. On pushes to main it also checks the public link. The rehearsal job also checks eight views with axe-core against WCAG 2.0 and 2.1 A and AA rules. Automated checks cannot establish full accessibility conformance. Staff authentication code loads on demand. The local 12-worker benchmark reports 1,000 serialized dashboard reads. See [test scope](REVIEW.md#test-boundaries).
 
 - `sh check.sh` runs Java concurrency, authorization, isolation, lifecycle and validation checks without downloading dependencies. It also checks inventory conservation across 1,000 reproducible allocation scenarios.
 - `mvn verify` checks Lambda payload handling. Set LOCAL_DYNAMO=true with DynamoDB Local listening on port 8000 to include persistence and concurrent claim checks.
