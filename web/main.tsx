@@ -10,7 +10,7 @@ let starting:Promise<string>|undefined
 async function session():Promise<string>{
   const known=sessionStorage.getItem('desk')
   if(known)return known
-  if(!starting)starting=fetch('/api/v1/session',{method:'POST',headers:{'X-Rehearsal':'start'},signal:AbortSignal.timeout(16000)})
+  if(!starting)starting=fetch('/api/v1/session',{method:'POST',headers:{'X-Rehearsal':'start'},signal:AbortSignal.timeout(95000)})
     .then(async r=>{
       if(!r.ok)throw Error('Unable to open a demo desk. Please retry.')
       const key=(await r.json()).key
@@ -116,8 +116,16 @@ function Desk({role}:{role:string}){
     }
     if(hosted)headers['X-Rehearsal']=await session()
     if(key) headers['Idempotency-Key']=key
-    const response=await fetch('/api/v1/'+path,{method:body?'POST':'GET',headers,body,signal:AbortSignal.timeout(15000)})
-    if(hosted&&response.status===401){sessionStorage.removeItem('desk');throw Error('Practice session expired. Reset the demo to start again.')}
+    const response=await fetch('/api/v1/'+path,{method:body?'POST':'GET',headers,body,signal:AbortSignal.timeout(hosted&&!body?95000:15000)})
+    if(hosted&&response.status===401){
+      sessionStorage.removeItem('desk')
+      if(!body&&!data){
+        headers['X-Rehearsal']=await session()
+        const fresh=await fetch('/api/v1/dashboard',{headers,signal:AbortSignal.timeout(15000)})
+        if(fresh.ok)return fresh.json()
+      }
+      throw Error('Practice session expired. Reset the demo to start again.')
+    }
     if(response.status>=500) throw Error('The desk is unavailable. Retry the same action when connected.')
     const result=await response.json()
     if(!response.ok) throw Error(result.error||'Request failed. Refresh the workspace.')
@@ -197,7 +205,7 @@ function Desk({role}:{role:string}){
     <main>
       <small>DELHI &nbsp; / &nbsp; {data?.actor.role??'WORKSPACE'}</small>
       <div className="title"><h1>{title}</h1><button className="quiet" disabled={busy} onClick={()=>load()}>Refresh ↻</button></div>
-      {offline&&<p role="alert">Updates paused. Showing data from {time(stamp/1000)} IST. Refresh to reconnect.</p>}{error&&<p role="alert">{error}</p>}<div role="status">{busy?'Updating…':notice}</div>
+      {offline&&<p role="alert">Updates paused. Showing data from {time(stamp/1000)} IST. Refresh to reconnect.</p>}{error&&<p role="alert">{error}</p>}<div role="status">{busy?(hosted&&!data?'Opening your practice desk. The server may take a minute to wake up.':'Updating…'):notice}</div>
       {!data&&busy&&<div className="skeleton" aria-hidden="true"><i/><i/><i/></div>}
       {data&&<div key={pane} className="view">
         {admin && alerts.length>0 && <details className="alerts"><summary>{alerts.length} operational {alerts.length===1?'alert':'alerts'} · {alerts[0]}</summary>
