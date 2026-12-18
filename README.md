@@ -4,7 +4,24 @@
 
 Winter relief dispatch for six Delhi collection zones. A coordinator receives donations and reserves stock against shelter requests. Volunteers claim a delivery, pick it up and confirm arrival. The desk can trace each change back to the actor, quantity and time.
 
-**[Try WarmRelay](https://warmrelay.vercel.app/) · [Read the submission](SUBMISSION.md) · [View the case study and demo chapters](REVIEW.md) · [Check the runtime](https://warmrelay.onrender.com/api/v1/health)**
+**[Try WarmRelay](https://warmrelay.vercel.app/) · [Watch the 2:03 demo](https://warmrelay.vercel.app/demo.html) · [Read the submission](SUBMISSION.md) · [View the case study and demo chapters](REVIEW.md) · [Check the runtime](https://warmrelay.onrender.com/api/v1/health)**
+
+[![Watch the WarmRelay walkthrough showing a coordinator and a volunteer delivering winter supplies](web/public/dispatch.jpg)](https://warmrelay.vercel.app/demo.html)
+
+[Download the MP4](https://warmrelay.vercel.app/WarmRelay-Judging.mp4) · [English captions](WarmRelay-Judging.srt) · [Product screenshots](#product-tour)
+
+## Try the 16-blanket scenario
+
+Vercel serves the landing page independently. The free Render API may need a moment to wake up when you open the desk. Use fictional data only. No signup is required.
+
+1. Open the dispatch desk and choose **Allocation**. Compare high-exposure coverage across three approaches. Approve the 16 units.
+2. Choose **Open volunteer board** after approval. Register capacity 20, claim one delivery and confirm pickup and arrival.
+3. Switch back to **Coordinator**. Review **Stock** and **Activity**. Return to **Volunteer** and select **Active** to complete the other delivery. You should see 16 delivered and 12 unfilled on the coordinator dashboard.
+4. In **Stock**, receive 12 more blankets. Approve the new allocation and complete the last delivery. Check for **28 delivered**, **0 unfilled** and **All requests covered**. **Reset demo** starts the scenario again.
+
+[Review the automated delivery checks](web/rehearsal.spec.js)
+
+Each session has a separate in-memory ledger with a cap of 200 revisions. Idle desks expire after 30 minutes. Automatic refresh keeps an open, visible desk active. A service restart clears the ledgers. The hosted demo checks expiry on requests and shares an hourly regional forecast. Manual forecast refresh is for local and staff deployments.
 
 ## What does prioritisation change?
 
@@ -19,19 +36,6 @@ In 1,000 synthetic scenarios with the same supplies and requests for each strate
 Priority covered more high-exposure units than arrival order in 417 scenarios, tied in 459 and covered fewer in 124. The allocation screen flags a better high-exposure alternative and lets the coordinator reserve manually. The comparison counts proposed transfers, not completed trips or people helped.
 
 Reproduce with `sh check.sh` on Java 21. [InventoryChecks](src/test/java/relay/InventoryChecks.java) uses seed 17, two supply types, six zones and 16 random operations per scenario without live weather. The test recalculates coverage from individual transfers and checks stock conservation after approval and release. Field validation is still needed.
-
-## Try the 16-blanket scenario
-
-Vercel serves the landing page independently. The free Render API may need a moment to wake up when you open the desk. Use fictional data only. No signup is required.
-
-1. Open the dispatch desk and choose **Allocation**. Compare high-exposure coverage across three approaches. Approve the 16 units.
-2. Choose **Open volunteer board** after approval. Register capacity 20, claim one delivery and confirm pickup and arrival.
-3. Switch back to **Coordinator**. Review **Stock** and **Activity**. Return to **Volunteer** and select **Active** to complete the other delivery. You should see 16 delivered and 12 unfilled on the coordinator dashboard.
-4. In **Stock**, receive 12 more blankets. Approve the new allocation and complete the last delivery. Check for **28 delivered**, **0 unfilled** and **All requests covered**. **Reset demo** starts the scenario again.
-
-[Download the English captions](WarmRelay-Judging.srt) · [Review the automated delivery checks](web/rehearsal.spec.js)
-
-Each session has a separate in-memory ledger with a cap of 200 revisions. Idle desks expire after 30 minutes. Automatic refresh keeps an open, visible desk active. A service restart clears the ledgers. The hosted demo checks expiry on requests and shares an hourly regional forecast. Manual forecast refresh is for local and staff deployments.
 
 ## Architecture
 
@@ -56,7 +60,11 @@ The hosted demo uses the AWS open-source Java distribution. The optional AWS sta
 
 ## Product tour
 
-![WarmRelay home and sample delivery](docs/home.png)
+[![WarmRelay home and sample delivery](docs/home.png)](docs/home.png)
+
+| Allocation review | Stock ledger |
+| --- | --- |
+| [![Compare allocations across shelters](docs/allocation.png)](docs/allocation.png) | [![Review inventory by centre](docs/stock.png)](docs/stock.png) |
 
 The landing page walks through one example without touching the ledger. Inside the desk, counts and charts come from the current operational records. These screenshots use fictional requests from the browser tests.
 

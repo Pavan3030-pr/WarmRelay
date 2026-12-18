@@ -404,7 +404,7 @@ function Landing(){
     <main className="front">
       <div><small>DELHI / WINTER RELIEF</small><h1>From a shelf<br/>to a shelter<span className="stop">.</span></h1>
       <p>When a cold night sets in, see which Delhi shelters still need blankets, where to find them and who can deliver them.</p>
-      <a className="enter" href="#desk">Open dispatch desk →</a></div>
+      <a className="enter" href="#desk">Open dispatch desk →</a>{hosted&&<a className="watchDemo" href="https://warmrelay.vercel.app/demo.html">Watch demo · 2:03</a>}</div>
       <figure aria-label="Illustration of folded winter blankets ready for dispatch">
         <svg viewBox="0 0 420 390" aria-hidden="true">
           <defs>

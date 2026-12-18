@@ -1,6 +1,6 @@
 # Winter Hacks • WarmRelay demo guide
 
-[Open the demo](https://warmrelay.vercel.app/) · [Event brief and judging criteria](https://www.wemakedevs.org/aws/winter) · [Verification runs](https://github.com/Pavan3030-pr/WarmRelay/actions)
+[Watch the walkthrough](https://warmrelay.vercel.app/demo.html) · [Open the demo](https://warmrelay.vercel.app/) · [Event brief and judging criteria](https://www.wemakedevs.org/aws/winter) · [Verification runs](https://github.com/Pavan3030-pr/WarmRelay/actions)
 
 ## One decision to demonstrate
 

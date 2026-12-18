@@ -231,3 +231,33 @@ test('retry a lost donation confirmation without double counting stock',async({p
   await button('Dispatch').click()
   await expect(page.getByRole('region',{name:'Dispatch summary'})).toContainText('23 units ready to allocate')
 })
+
+
+test('watch the walkthrough from the live landing page, then enter the desk',async({page,request})=>{
+  test.skip(process.env.LIVE!=='yes','Vercel hosts the video')
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/')
+  await page.getByRole('link',{name:/Watch demo/}).click()
+  await expect(page).toHaveURL('https://warmrelay.vercel.app/demo.html')
+  const video=page.locator('video')
+  await expect(video).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await video.evaluate(async el=>{
+    el.muted=true
+    el.textTracks[0].mode='showing'
+    await el.play()
+  })
+  await expect.poll(()=>video.evaluate(el=>el.currentTime)).toBeGreaterThan(0.25)
+  await expect.poll(()=>video.evaluate(el=>el.textTracks[0].cues?.length)).toBe(46)
+  expect(await video.evaluate(el=>el.duration)).toBeCloseTo(123,1)
+  await video.evaluate(el=>{el.currentTime=121})
+  await expect.poll(()=>video.evaluate(el=>el.ended)).toBe(true)
+  const mp4=await request.get('/WarmRelay-Judging.mp4')
+  expect(mp4.ok()).toBeTruthy()
+  expect(mp4.headers()['content-type']).toContain('video/mp4')
+  const {readFileSync}=await import('node:fs')
+  expect((await mp4.body()).equals(readFileSync('public/WarmRelay-Judging.mp4'))).toBe(true)
+  await page.getByRole('link',{name:/Open dispatch desk/}).click()
+  await expect(page.getByRole('region',{name:'Dispatch summary'})).toContainText('16 units ready to allocate',{timeout:95000})
+  console.log('PASS mobile video playback, 46 captions, seek to end, exact MP4 download and desk entry')
+})

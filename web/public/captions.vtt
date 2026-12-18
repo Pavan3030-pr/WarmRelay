@@ -1,0 +1,185 @@
+WEBVTT
+
+1
+00:00:00.256 --> 00:00:02.091
+It's a cold evening in Delhi.
+
+2
+00:00:02.091 --> 00:00:04.480
+Two shelters need 28 blankets.
+
+3
+00:00:04.480 --> 00:00:07.125
+You have sixteen. Who gets them first?
+
+4
+00:00:07.125 --> 00:00:10.709
+This is WarmRelay, a winter relief dispatch desk.
+
+5
+00:00:10.709 --> 00:00:13.258
+Let me show you one decision, using sample data.
+
+6
+00:00:13.258 --> 00:00:16.330
+River House asked first, for all sixteen blankets.
+
+7
+00:00:16.330 --> 00:00:18.719
+Night Haven needs twelve within three hours,
+
+8
+00:00:18.719 --> 00:00:20.511
+and reports high exposure.
+
+9
+00:00:20.511 --> 00:00:21.791
+If we go by arrival time,
+
+10
+00:00:21.791 --> 00:00:23.541
+or even by the largest request,
+
+11
+00:00:23.541 --> 00:00:25.334
+Night Haven gets nothing.
+
+12
+00:00:25.334 --> 00:00:27.041
+Look at the high exposure column.
+
+13
+00:00:27.041 --> 00:00:30.369
+WarmRelay gives each shelter a first share,
+
+14
+00:00:30.369 --> 00:00:33.697
+then ranks the remaining need by exposure, urgency,
+
+15
+00:00:33.697 --> 00:00:36.555
+the unmet share, and the cold forecast.
+
+16
+00:00:36.555 --> 00:00:39.890
+Now Night Haven gets twelve. River House gets four.
+
+17
+00:00:39.890 --> 00:00:41.810
+We still need twelve more blankets,
+
+18
+00:00:41.810 --> 00:00:43.944
+and that shortage stays visible.
+
+19
+00:00:43.944 --> 00:00:47.400
+On the map, I can check the proposed sources for Saket.
+
+20
+00:00:47.400 --> 00:00:49.021
+These are collection zones.
+
+21
+00:00:49.021 --> 00:00:52.748
+The dotted lines show proposed transfers, not driving directions.
+
+22
+00:00:52.748 --> 00:00:55.094
+I review the quantities and approve the plan.
+
+23
+00:00:55.094 --> 00:00:56.844
+Those blankets are now reserved.
+
+24
+00:00:56.844 --> 00:00:58.934
+Nobody else can promise the same stock.
+
+25
+00:00:58.934 --> 00:01:01.409
+On my phone, I switch to the volunteer view
+
+26
+00:01:01.409 --> 00:01:03.349
+and register how much I can carry.
+
+27
+00:01:03.349 --> 00:01:05.695
+I'll take the four blankets going to River House.
+
+28
+00:01:05.695 --> 00:01:06.634
+I claim the job,
+
+29
+00:01:06.634 --> 00:01:08.981
+record pickup, and confirm delivery only
+
+30
+00:01:08.981 --> 00:01:10.858
+after the shelter receives them.
+
+31
+00:01:10.858 --> 00:01:14.290
+Back at the desk, four are delivered and twelve are reserved.
+
+32
+00:01:14.290 --> 00:01:16.722
+The activity log shows each handoff.
+
+33
+00:01:16.722 --> 00:01:18.898
+Here's where AWS fits.
+
+34
+00:01:18.898 --> 00:01:22.013
+The Java service runs on Amazon Corretto 21.
+
+35
+00:01:22.013 --> 00:01:24.888
+You can check the runtime through our live health endpoint.
+
+36
+00:01:24.888 --> 00:01:28.685
+We also tested the cloud storage adapter with DynamoDB Local.
+
+37
+00:01:28.685 --> 00:01:31.288
+When a hundred drivers tried to claim the same delivery,
+
+38
+00:01:31.288 --> 00:01:32.952
+only one succeeded.
+
+39
+00:01:32.952 --> 00:01:36.174
+WarmRelay gives the next shift a clear answer.
+
+40
+00:01:36.174 --> 00:01:38.734
+Who received help, what's already promised, and
+
+41
+00:01:38.734 --> 00:01:41.600
+where the next twelve blankets need to go.
+
+42
+00:01:41.600 --> 00:01:44.800
+The volunteer delivers the last 12 blankets to River House.
+
+43
+00:01:44.800 --> 00:01:50.000
+Night Haven received 12. River House received 16. All requests covered.
+
+44
+00:01:50.000 --> 00:01:54.500
+In 1,000 simulations, priority covered 80% of high-exposure demand versus 69.1% in arrival order.
+
+45
+00:01:54.500 --> 00:01:59.000
+Priority required more transfers. Coordinators can review alternatives and reserve manually.
+
+46
+00:01:59.000 --> 00:02:03.000
+Try WarmRelay at warmrelay.vercel.app
