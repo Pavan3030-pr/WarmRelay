@@ -12,7 +12,10 @@ Vercel serves the landing page independently. The free Render API may need a mom
 
 1. Open the dispatch desk and choose **Allocation**. Compare high-exposure coverage across three approaches. Approve the 16 units.
 2. Switch to **Volunteer**. Register capacity 20, claim one delivery and confirm pickup and arrival.
-3. Switch back to **Coordinator**. Review **Stock** and **Activity**. **Reset demo** starts the scenario again.
+3. Switch back to **Coordinator**. Review **Stock** and **Activity**. Return to **Volunteer** and select **Active** to complete the other delivery. You should see 16 delivered and 12 unfilled on the coordinator dashboard.
+4. In **Stock**, receive 12 more blankets. Approve the new allocation and complete the last delivery. Check for **28 delivered**, **0 unfilled** and **All requests covered**. **Reset demo** starts the scenario again.
+
+[Download the English captions](WarmRelay-Final.srt) · [Review the automated delivery checks](web/rehearsal.spec.js)
 
 Each session has a separate in-memory ledger with a cap of 200 revisions. Idle desks expire after 30 minutes. Automatic refresh keeps an open, visible desk active. A service restart clears the ledgers. The hosted demo checks expiry on requests and shares an hourly regional forecast. Manual forecast refresh is for local and staff deployments.
 

@@ -18,7 +18,7 @@ A winter relief coordinator has 16 blankets for two shelters requesting 28 in to
 
 The [organiser’s First Commit recap](https://www.wemakedevs.org/blogs/first-commit-hackathon-recap-and-whats-next) describes two useful patterns. Beacon Night Shift previews a proposed fix before approval. WarmRelay previews transfer quantities, distances and alternative outcomes before reserving stock. CampusEvac gives two participants different views of the same drill. WarmRelay gives a coordinator the whole ledger and a volunteer a focused handoff. The public rehearsal lets one visitor play both roles. It does not demonstrate two independently authenticated users.
 
-## Demo chapters · 1 minute 43 seconds
+## Demo chapters · 1 minute 54 seconds
 
 - **0:00** Two shelters need 28 blankets. Only 16 are available.
 - **0:20** Compare how three allocation rules handle the urgent request.
@@ -26,7 +26,9 @@ The [organiser’s First Commit recap](https://www.wemakedevs.org/blogs/first-co
 - **0:59** Claim, pick up and deliver four blankets to River House in the mobile view.
 - **1:11** Check delivered and reserved quantities against the activity log.
 - **1:17** Verify Amazon Corretto 21 and review the DynamoDB Local claim test.
-- **1:33** Identify the remaining shortage for the next shift.
+- **1:33** Finish the second delivery. River House still needs 12 blankets.
+- **1:39** Receive a new donation of 12 and complete the third handoff.
+- **1:45** Verify all 28 blankets arrived and no orders remain open.
 
 ## Test boundaries
 

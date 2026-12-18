@@ -12,6 +12,8 @@ WarmRelay compares three allocation strategies before anyone moves stock. In thi
 
 The coordinator can approve the plan or reserve supplies manually. Volunteers claim only what they can carry, record pickup and confirm delivery. The ledger tracks each handoff. Releasing an uncollected assignment returns stock for a revised plan. The scoring rule considers exposure, deadlines, unmet demand and available Delhi weather forecasts. The weights are planning assumptions and require field validation.
 
+In the demo, a second donation of 12 blankets closes the gap. After three deliveries, Night Haven has 12 and River House has 16. The browser test checks each handoff against the backend and confirms that no stock is left in transit.
+
 ## Where AWS fits
 
 Amazon Corretto 21 runs the Java service on Render. AWS SAM defines the separate Lambda, API Gateway, Cognito and DynamoDB deployment. Automated tests exercise the AWS SDK against DynamoDB Local, including 100 drivers racing to claim one assignment. The public React demo on Vercel uses temporary practice sessions and simulated roles. No real shelter records or live AWS cloud deployment are used.
