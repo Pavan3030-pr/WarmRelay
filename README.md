@@ -4,11 +4,11 @@
 
 Winter relief dispatch for six Delhi collection zones. A coordinator receives donations and reserves stock against shelter requests. Volunteers claim a delivery, pick it up and confirm arrival. The desk can trace each change back to the actor, quantity and time.
 
-**[Try WarmRelay](https://warmrelay.onrender.com/) · [View the case study and demo plan](REVIEW.md) · [Check the runtime](https://warmrelay.onrender.com/api/v1/health)**
+**[Try WarmRelay](https://warmrelay.vercel.app/) · [View the case study and demo plan](REVIEW.md) · [Check the runtime](https://warmrelay.onrender.com/api/v1/health)**
 
 ## Try the 16-blanket scenario
 
-The free demo may take a moment to wake up. Use fictional data only. No signup is required.
+Vercel serves the landing page independently. The free Render API may need a moment to wake up when you open the desk. Use fictional data only. No signup is required.
 
 1. Open the dispatch desk and choose **Allocation**. Compare high-exposure coverage across three approaches. Approve the 16 units.
 2. Switch to **Volunteer**. Register capacity 20, claim one delivery and confirm pickup and arrival.
@@ -20,7 +20,7 @@ Each session has a separate in-memory ledger with a cap of 200 revisions. Idle d
 
 ```mermaid
 flowchart TD
-  B[React dispatch desk] -->|Public demo| D[Render · Amazon Corretto 21]
+  B[React dispatch desk on Vercel] -->|API rewrite| D[Render · Amazon Corretto 21]
   D --> M[Per-session memory]
   D --> P[Java allocation and handoff rules]
   D --> W[Open-Meteo · Delhi]
@@ -35,7 +35,7 @@ flowchart TD
   L --> W
 ```
 
-The hosted demo uses the AWS open-source Java distribution. The optional AWS stack is defined and build-tested separately. For a self-hosted rehearsal, build the Dockerfile from the repository root and expose port 8080. Render uses manual deployments so only reviewed revisions go live.
+The hosted demo uses the AWS open-source Java distribution. The optional AWS stack is defined and build-tested separately. The Vercel project builds the web directory using web/vercel.json. Only /api/v1/* is forwarded to Render. The Dockerfile builds the Java API only. The original Render homepage redirects to Vercel. For a local rehearsal with both layers, build web with VITE_REHEARSAL=true and run relay.Demo from the repository root without API_ONLY. Render uses manual deployments so only reviewed revisions go live.
 
 ## Product tour
 

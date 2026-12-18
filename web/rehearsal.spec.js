@@ -1,6 +1,15 @@
 import {test,expect} from '@playwright/test'
 
 test('private practice desk, approved plan, mobile handoff and reset',async({page,request})=>{
+  let calls=0
+  await page.route('**/api/**',route=>{calls++;return route.abort()})
+  const start=Date.now()
+  const landing=await page.goto('/')
+  await expect(page.getByText('Open dispatch desk')).toBeVisible()
+  expect(calls).toBe(0)
+  if(process.env.LIVE==='yes')expect(landing.headers()['x-vercel-id']).toBeTruthy()
+  console.log('Landing without API:',Date.now()-start,'ms and',calls,'API calls')
+  await page.unroute('**/api/**')
   const health=await request.get('/api/v1/health',{timeout:90000})
   expect(health.ok()).toBeTruthy()
   const runtime=await health.json()

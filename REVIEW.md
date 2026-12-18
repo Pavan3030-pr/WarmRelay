@@ -1,6 +1,6 @@
 # Winter Hacks • WarmRelay field rehearsal
 
-[Open the demo](https://warmrelay.onrender.com/) · [Event brief and judging criteria](https://www.wemakedevs.org/aws/winter) · [Verification runs](https://github.com/Pavan3030-pr/WarmRelay/actions)
+[Open the demo](https://warmrelay.vercel.app/) · [Event brief and judging criteria](https://www.wemakedevs.org/aws/winter) · [Verification runs](https://github.com/Pavan3030-pr/WarmRelay/actions)
 
 ## One decision to demonstrate
 

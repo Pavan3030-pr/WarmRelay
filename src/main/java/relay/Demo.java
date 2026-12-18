@@ -13,6 +13,7 @@ public final class Demo {
     static final Map<String,Desk> desks=new ConcurrentHashMap<>();
     static volatile Weather forecast=Weather.empty();
     static final Semaphore slots=new Semaphore(32);
+    static final boolean apiOnly="true".equals(System.getenv("API_ONLY"));
     static final Map<String,byte[]> files=new HashMap<>();
     static final class Desk {
         final Memory store=new Memory();
@@ -60,6 +61,13 @@ public final class Demo {
         h.set("X-Frame-Options","DENY");
         h.set("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src https://www.openstreetmap.org; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
         String path=x.getRequestURI().getPath(), method=x.getRequestMethod();
+        if(apiOnly&&!path.startsWith("/api/v1/")){
+            if(path.equals("/")&&Set.of("GET","HEAD").contains(method)){
+                h.set("Location","https://warmrelay.vercel.app/");
+                x.sendResponseHeaders(302,-1);
+            }else fail(x,404,"Route not found");
+            return;
+        }
         if(files.containsKey(path)&&Set.of("GET","HEAD").contains(method)){
             if(path.startsWith("/assets/"))h.set("Cache-Control","public,max-age=31536000,immutable");
             write(x,200,path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":"text/html; charset=utf-8",files.get(path));return;
@@ -105,11 +113,13 @@ public final class Demo {
         json(x,response.status(),response.body());
     }
     public static void main(String[] args)throws Exception{
-        Path root=Path.of("web/dist");
-        files.put("/",Files.readAllBytes(root.resolve("index.html")));
-        try(var paths=Files.list(root.resolve("assets"))){
-            for(Path p:paths.toList())if(p.toString().endsWith(".js")||p.toString().endsWith(".css"))
-                files.put("/assets/"+p.getFileName(),Files.readAllBytes(p));
+        if(!apiOnly){
+            Path root=Path.of("web/dist");
+            files.put("/",Files.readAllBytes(root.resolve("index.html")));
+            try(var paths=Files.list(root.resolve("assets"))){
+                for(Path p:paths.toList())if(p.toString().endsWith(".js")||p.toString().endsWith(".css"))
+                    files.put("/assets/"+p.getFileName(),Files.readAllBytes(p));
+            }
         }
         var scheduler=Executors.newScheduledThreadPool(2);
         scheduler.scheduleWithFixedDelay(()->desks.values().removeIf(d->now()-d.seen>1800),1,1,TimeUnit.MINUTES);
