@@ -44,3 +44,31 @@ test('private practice desk, approved plan, mobile handoff and reset',async({pag
   expect((await request.get(path,{headers})).status()).toBe(401)
   console.log('PASS authorization, session isolation, allocation, claim, pickup, delivery, reset')
 })
+
+test('automated accessibility review of main views',async({page})=>{
+  test.skip(!process.env.AXE_PATH,'Use AXE_PATH to select the installed scanner')
+  await page.addInitScript({path:process.env.AXE_PATH})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.goto('/')
+  const scan=async label=>{
+    const issues=await page.evaluate(async()=>{
+      const result=await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})
+      return result.violations.map(v=>[v.id,v.nodes.map(node=>node.target.join(' ')).slice(0,4)])
+    })
+    console.log('A11Y',label,JSON.stringify(issues))
+    expect.soft(issues).toEqual([])
+  }
+  await scan('landing')
+  await page.getByText('Open dispatch desk').click()
+  await expect(page.getByRole('heading',{name:'Operations desk'})).toBeVisible()
+  for(const name of ['Dispatch','Allocation','Stock','Network','Activity']){
+    await page.getByRole('button',{name,exact:true}).click()
+    await scan(name)
+  }
+  await page.setViewportSize({width:375,height:812})
+  for(const role of ['SHELTER','VOLUNTEER']){
+    await page.getByLabel('Demo role').selectOption(role)
+    await expect(page.getByRole('heading',{name:role==='SHELTER'?'Shelter requests':'Delivery board'})).toBeVisible()
+    await scan(role)
+  }
+})

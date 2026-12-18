@@ -19,6 +19,10 @@ class CloudTest {
             "authorizer",Map.of("jwt",Map.of("claims",claims))));
         assertEquals(401,cloud.handle(event).get("statusCode"));
         claims.put("token_use","access"); claims.put("sub","user");
+        claims.put("cognito:groups","[VOLUNTEER, COORDINATOR]");
+        assertEquals(403,cloud.handle(event).get("statusCode"));
+        claims.put("cognito:groups","UNKNOWN");
+        assertEquals(403,cloud.handle(event).get("statusCode"));
         claims.put("cognito:groups","[VOLUNTEER]");
         assertEquals(403,cloud.handle(event).get("statusCode"));
         claims.put("cognito:groups","[COORDINATOR]");
