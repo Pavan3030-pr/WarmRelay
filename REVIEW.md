@@ -1,4 +1,4 @@
-# Winter Hacks • WarmRelay field rehearsal
+# Winter Hacks • WarmRelay demo guide
 
 [Open the demo](https://warmrelay.vercel.app/) · [Event brief and judging criteria](https://www.wemakedevs.org/aws/winter) · [Verification runs](https://github.com/Pavan3030-pr/WarmRelay/actions)
 
@@ -12,20 +12,21 @@ A winter relief coordinator has 16 blankets for two shelters requesting 28 in to
 | Built with AWS | Show the Amazon Corretto Docker runtime and the health result. Show SAM validation and the DynamoDB Local race test in CI. | Render hosts the demo. The cloud template has no live deployment here. |
 | Design and usability | Filter demand, inspect a zone and switch to the mobile volunteer view. | Run a first-time usability session with a coordinator and a volunteer. |
 | Execution | Approve once, claim a job, record pickup and confirm arrival. Reconcile stock and the activity log. | Verify real routes separately. The zone diagram uses approximate locations. |
-| Recorded demo | Use one uninterrupted journey with the comparison visible. | Record and submit the video with the repository and write-up. |
+| Recorded demo | Follow the same allocation from the desk to the volunteer view. | The walkthrough uses fictional requests and simulated roles. |
 
 ## Comparison with previous winners
 
 The [organiser’s First Commit recap](https://www.wemakedevs.org/blogs/first-commit-hackathon-recap-and-whats-next) describes two useful patterns. Beacon Night Shift previews a proposed fix before approval. WarmRelay previews transfer quantities, distances and alternative outcomes before reserving stock. CampusEvac gives two participants different views of the same drill. WarmRelay gives a coordinator the whole ledger and a volunteer a focused handoff. The public rehearsal lets one visitor play both roles. It does not demonstrate two independently authenticated users.
 
-## Recording plan · 2 minutes 35 seconds
+## Demo chapters · 1 minute 43 seconds
 
-- **0:00–0:20** Show 16 available for 28 needed. Name the two shelters and the three-hour deadline.
-- **0:20–0:55** Open Allocation. Show the high-exposure comparison and the unmet quantities. Explain why the coordinator can override the recommendation.
-- **0:55–1:15** Open Network, select Saket and inspect the proposed source. Return to Allocation and approve.
-- **1:15–1:55** Switch to Volunteer, register capacity 20, claim one job, pick up and confirm delivery.
-- **1:55–2:15** Return to Coordinator. Show Stock and Activity. The undelivered units remain visible.
-- **2:15–2:35** Show the Corretto runtime, the local DynamoDB contention test and the SAM architecture. End with the remaining shortage and the next donation needed.
+- **0:00** Two shelters need 28 blankets. Only 16 are available.
+- **0:20** Compare how three allocation rules handle the urgent request.
+- **0:47** Inspect collection zones and approve the transfers.
+- **0:59** Claim, pick up and deliver four blankets to River House in the mobile view.
+- **1:11** Check delivered and reserved quantities against the activity log.
+- **1:17** Verify Amazon Corretto 21 and review the DynamoDB Local claim test.
+- **1:33** Identify the remaining shortage for the next shift.
 
 ## Test boundaries
 
