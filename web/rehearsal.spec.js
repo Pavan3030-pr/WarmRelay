@@ -14,7 +14,14 @@ test('private practice desk, approved plan, mobile handoff and reset',async({pag
   expect(health.ok()).toBeTruthy()
   const runtime=await health.json()
   console.log('Runtime',runtime)
-  if(process.env.LIVE==='yes')expect(runtime.vendor).toMatch(/Amazon/)
+  if(process.env.LIVE==='yes'){
+    expect(runtime.vendor).toMatch(/Amazon/)
+    const legacy=await request.get('https://warmrelay.onrender.com/',{maxRedirects:0})
+    expect(legacy.status()).toBe(302)
+    expect(legacy.headers().location).toBe('https://warmrelay.vercel.app/')
+    expect(health.headers()['cache-control']).toContain('no-store')
+    console.log('Render redirects to',legacy.headers().location,'and API caching is disabled')
+  }
   const path='/api/v1/dashboard'
   expect((await request.get(path)).status()).toEqual(401)
   const open=async()=> (await (await request.post('/api/v1/session',{headers:{'X-Rehearsal':'start'}})).json()).key
