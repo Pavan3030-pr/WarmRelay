@@ -4,7 +4,7 @@
 
 Winter relief dispatch for six Delhi collection zones. A coordinator receives donations and reserves stock against shelter requests. Volunteers claim a delivery, pick it up and confirm arrival. The desk can trace each change back to the actor, quantity and time.
 
-**[Try WarmRelay](https://warmrelay.vercel.app/) · [View the case study and demo plan](REVIEW.md) · [Check the runtime](https://warmrelay.onrender.com/api/v1/health)**
+**[Try WarmRelay](https://warmrelay.vercel.app/) · [Read the submission](SUBMISSION.md) · [View the case study and demo plan](REVIEW.md) · [Check the runtime](https://warmrelay.onrender.com/api/v1/health)**
 
 ## Try the 16-blanket scenario
 

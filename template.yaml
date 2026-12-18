@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: WarmRelay single-centre pilot
+Description: WarmRelay multi-centre relief dispatch
 Resources:
   Ledger:
     Type: AWS::DynamoDB::Table
@@ -54,6 +54,8 @@ Resources:
             AuthorizationScopes: [aws.cognito.signin.user.admin]
   ApiFunction:
     Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
     Properties:
       CodeUri: .
       Handler: relay.Cloud::handle
