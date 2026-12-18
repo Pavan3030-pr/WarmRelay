@@ -1,0 +1,127 @@
+package relay;
+
+import com.sun.net.httpserver.*;
+import java.net.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static relay.Operations.*;
+
+/** Disposable rehearsal desks. Never connects to the operational table. */
+public final class Demo {
+    static final Map<String,Desk> desks=new ConcurrentHashMap<>();
+    static volatile Weather forecast=Weather.empty();
+    static final Semaphore slots=new Semaphore(32);
+    static final Map<String,byte[]> files=new HashMap<>();
+    static final class Desk {
+        final Memory store=new Memory();
+        final Api api=new Api(store);
+        volatile long seen=now();
+        Desk(){
+            var ops=new Operations(store);
+            var desk=new Actor("desk",Role.COORDINATOR);
+            ops.execute(desk,"seedStock1",new Command("receive","","blanket","",12,"central",2,24));
+            ops.execute(desk,"seedStock2",new Command("receive","","blanket","",4,"north",2,24));
+            var owner=new Actor("north",Role.SHELTER);
+            ops.execute(owner,"seedNeed01",new Command("request","","blanket","River House",16,"east",1,24));
+            ops.execute(owner,"seedNeed02",new Command("request","","blanket","Night Haven",12,"south",3,3));
+            sync();
+        }
+        synchronized void sync(){
+            State s=store.read();
+            Weather w=forecast;
+            if(!s.forecast().equals(w))
+                store.replace(s,new State(s.revision()+1,s.inventory(),s.requests(),s.assignments(),s.volunteers(),s.audit(),s.receipts(),w));
+            s=store.read();
+            long time=now();
+            for(var e:s.assignments().entrySet()){
+                if(e.getValue().status()==Status.OPEN && e.getValue().expires()<=time)
+                    new Operations(store).execute(new Actor("scheduler",Role.COORDINATOR),"expiry__"+e.getKey(),new Command("expire",e.getKey(),"","",0));
+            }
+        }
+    }
+    static void write(HttpExchange x,int status,String type,byte[] bytes)throws Exception{
+        x.getResponseHeaders().set("Content-Type",type);
+        x.sendResponseHeaders(status,x.getRequestMethod().equals("HEAD")?-1:bytes.length);
+        if(!x.getRequestMethod().equals("HEAD"))x.getResponseBody().write(bytes);
+    }
+    static void json(HttpExchange x,int status,Object obj)throws Exception{
+        write(x,status,"application/json; charset=utf-8",Local.json(obj).getBytes(UTF_8));
+    }
+    static void fail(HttpExchange x,int status,String reason)throws Exception{
+        json(x,status,Map.of("error",reason));
+    }
+    static void route(HttpExchange x)throws Exception{
+        var h=x.getResponseHeaders();
+        h.set("Cache-Control","no-store");
+        h.set("X-Content-Type-Options","nosniff");
+        h.set("Referrer-Policy","no-referrer");
+        h.set("X-Frame-Options","DENY");
+        h.set("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; frame-src https://www.openstreetmap.org; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
+        String path=x.getRequestURI().getPath(), method=x.getRequestMethod();
+        if(files.containsKey(path)&&Set.of("GET","HEAD").contains(method)){
+            if(path.startsWith("/assets/"))h.set("Cache-Control","public,max-age=31536000,immutable");
+            write(x,200,path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":"text/html; charset=utf-8",files.get(path));return;
+        }
+        if(path.equals("/api/v1/health")){
+            json(x,200,Map.of("status","up","runtime",System.getProperty("java.runtime.name"),"vendor",System.getProperty("java.vendor")));return;
+        }
+        var request=x.getRequestHeaders();
+        String site=request.getFirst("Sec-Fetch-Site");
+        if(site!=null&&!site.equals("same-origin")){fail(x,403,"Use the demo page");return;}
+        if(path.equals("/api/v1/session")&&method.equals("POST")&&"start".equals(request.getFirst("X-Rehearsal"))){
+            synchronized(desks){
+                if(desks.size()>=180){fail(x,429,"All demo desks are busy. Try again later.");return;}
+                String key=UUID.randomUUID().toString();
+                desks.put(key,new Desk());
+                json(x,201,Map.of("key",key));
+            }
+            return;
+        }
+        String token=request.getFirst("X-Rehearsal");
+        Desk d=token==null?null:desks.get(token);
+        if(d==null||now()-d.seen>1800){fail(x,401,"Demo expired. Start a fresh demo.");return;}
+        Actor actor=switch(Objects.toString(request.getFirst("X-Demo-Role"),"")){
+            case "COORDINATOR" -> new Actor("desk",Role.COORDINATOR);
+            case "SHELTER" -> new Actor("north",Role.SHELTER);
+            case "VOLUNTEER" -> new Actor("driver",Role.VOLUNTEER);
+            default -> null;
+        };
+        if(actor==null){fail(x,401,"Choose a demo role");return;}
+        byte[] body=x.getRequestBody().readNBytes(2049);
+        if(body.length>2048){fail(x,413,"Request too large");return;}
+        Api.Response response;
+        synchronized(d){
+            d.seen=now();
+            if(method.equals("POST")&&path.equals("/api/v1/reset")){
+                desks.remove(token);json(x,200,Map.of("reset",1));return;
+            }
+            if(path.equals("/api/v1/weather")){fail(x,403,"Shared forecast refreshes hourly");return;}
+            if(method.equals("POST")&&d.store.read().revision()>=200){fail(x,409,"Demo limit reached. Start a fresh demo.");return;}
+            d.sync();
+            response=d.api.handle(actor,method,path,new String(body,UTF_8),request.getFirst("Idempotency-Key"));
+        }
+        json(x,response.status(),response.body());
+    }
+    public static void main(String[] args)throws Exception{
+        Path root=Path.of("web/dist");
+        files.put("/",Files.readAllBytes(root.resolve("index.html")));
+        try(var paths=Files.list(root.resolve("assets"))){
+            for(Path p:paths.toList())if(p.toString().endsWith(".js")||p.toString().endsWith(".css"))
+                files.put("/assets/"+p.getFileName(),Files.readAllBytes(p));
+        }
+        var scheduler=Executors.newScheduledThreadPool(2);
+        scheduler.scheduleWithFixedDelay(()->desks.values().removeIf(d->now()-d.seen>1800),1,1,TimeUnit.MINUTES);
+        scheduler.scheduleWithFixedDelay(()->forecast=forecast.refresh(now()),0,1,TimeUnit.HOURS);
+        var server=HttpServer.create(new InetSocketAddress("0.0.0.0",Integer.parseInt(System.getenv().getOrDefault("PORT","8080"))),64);
+        server.createContext("/",x->{
+            try(x){
+                if(!slots.tryAcquire()){x.sendResponseHeaders(503,-1);return;}
+                try{route(x);}finally{slots.release();}
+            }catch(Exception e){System.err.println("Demo request interrupted: "+e.getClass().getSimpleName());}
+        });
+        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        server.start();
+    }
+}

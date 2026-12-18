@@ -1,0 +1,7 @@
+*
+!web/
+!src/
+web/node_modules
+web/dist
+web/*.png
+web/test-results

@@ -1,13 +1,31 @@
 import {useEffect,useState,useRef,FormEvent,ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Amplify} from 'aws-amplify'
-import {signIn,signOut,fetchAuthSession,confirmSignIn} from 'aws-amplify/auth'
+
 import './style.css'
 import './operations.css'
 
-const local=import.meta.env.DEV && !import.meta.env.VITE_POOL_ID
+const hosted=import.meta.env.VITE_REHEARSAL==='true'&&!import.meta.env.VITE_POOL_ID
+const local=hosted||(import.meta.env.DEV && !import.meta.env.VITE_POOL_ID)
+let starting:Promise<string>|undefined
+async function session():Promise<string>{
+  const known=sessionStorage.getItem('desk')
+  if(known)return known
+  if(!starting)starting=fetch('/api/v1/session',{method:'POST',headers:{'X-Rehearsal':'start'},signal:AbortSignal.timeout(16000)})
+    .then(async r=>{
+      if(!r.ok)throw Error('Unable to open a demo desk. Please retry.')
+      const key=(await r.json()).key
+      sessionStorage.setItem('desk',key)
+      return key
+    }).finally(()=>{starting=undefined})
+  return starting
+}
 const pool=import.meta.env.VITE_POOL_ID, client=import.meta.env.VITE_CLIENT_ID
-if(pool && client) Amplify.configure({Auth:{Cognito:{userPoolId:pool,userPoolClientId:client}}})
+const auth=async()=>{
+  const {Amplify}=await import('aws-amplify')
+  if(!Amplify.getConfig().Auth)Amplify.configure({Auth:{Cognito:{userPoolId:pool,userPoolClientId:client}}})
+  return import('aws-amplify/auth')
+}
+const fetchAuthSession=async()=>(await auth()).fetchAuthSession()
 
 type Stock={available:number,reserved:number,transit:number,delivered:number}
 type Zone={name:string,lat:number,lon:number}
@@ -37,6 +55,7 @@ function App(){
     const input=new FormData(e.currentTarget)
     const password=String(input.get('password'))
     try {
+      const {signIn,confirmSignIn}=await auth()
       const result=challenge ? await confirmSignIn({challengeResponse:password})
         : await signIn({username:String(input.get('email')),password})
       if(result.isSignedIn) { setRole('member'); setError(''); setChallenge(false) }
@@ -47,9 +66,16 @@ function App(){
   useEffect(()=>{if(!local && pool && client) fetchAuthSession().then(s=>{if(s.tokens)setRole('member')}).catch(()=>{})},[])
   if(!enter)return <Landing/>
   return <>
-    <header><a href="#" aria-label="Home"><Brand/></a>{local?<label>Local demo <select aria-label="Demo role" value={role} onChange={e=>setRole(e.target.value)}>
+    <header><a href="#" aria-label="Home"><Brand/></a>{local?<label>{hosted?'Demo role':'Local demo'} <select aria-label="Demo role" value={role} onChange={e=>setRole(e.target.value)}>
       <option value="COORDINATOR">Coordinator</option><option value="SHELTER">Shelter</option><option value="VOLUNTEER">Volunteer</option>
-    </select></label>:role && <button onClick={async()=>{await signOut();setRole('')}}>Sign out</button>}</header>
+    </select></label>:role && <button onClick={async()=>{await (await auth()).signOut();setRole('')}}>Sign out</button>}</header>
+    {hosted&&<div className="training"><div><b>Practice desk · Sample data only</b><p>Review allocation, approve the transfers, then switch to Volunteer to deliver. Resets after 30 minutes of inactivity or a restart.</p></div>
+      <button className="release" onClick={async()=>{
+        if(!confirm('Discard this practice desk and restore the sample requests?'))return
+        const key=sessionStorage.getItem('desk')
+        if(key)await fetch('/api/v1/reset',{method:'POST',headers:{'X-Rehearsal':key,'X-Demo-Role':role},signal:AbortSignal.timeout(4000)}).catch(()=>{})
+        sessionStorage.removeItem('desk');location.reload()
+      }}>Reset demo</button></div>}
     {role?<Desk key={role} role={role}/>:<main><h1>Team sign-in</h1>
       {!pool||!client?<p>Connect a Cognito user pool to enable staff access.</p>:
       <form onSubmit={login}>{!challenge&&<input required type="email" placeholder="Email" aria-label="Email" name="email"/>}
@@ -88,8 +114,10 @@ function Desk({role}:{role:string}){
       if(!token) throw Error('Session expired. Sign in again.')
       headers.Authorization='Bearer '+token.toString()
     }
+    if(hosted)headers['X-Rehearsal']=await session()
     if(key) headers['Idempotency-Key']=key
     const response=await fetch('/api/v1/'+path,{method:body?'POST':'GET',headers,body,signal:AbortSignal.timeout(15000)})
+    if(hosted&&response.status===401){sessionStorage.removeItem('desk');throw Error('Practice session expired. Reset the demo to start again.')}
     if(response.status>=500) throw Error('The desk is unavailable. Retry the same action when connected.')
     const result=await response.json()
     if(!response.ok) throw Error(result.error||'Request failed. Refresh the workspace.')
@@ -190,7 +218,7 @@ function Desk({role}:{role:string}){
           <section className="forecast"><div><small>DELHI · 3-DAY LOWS</small><h2>{f.lows.length?f.lows.map(v=>v+'°').join('  /  ')+' C':'Forecast unavailable'}</h2>
             <p>{f.updated?date(f.updated*1000)+' IST · ':''}{!f.updated||stamp/1000-f.updated>21600?'Weather excluded from scoring':f.attempted>f.updated?'Cached · latest update failed':'Included in priority'}</p>
             <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo · CC BY 4.0</a></div>
-            <button className="quiet" disabled={busy||stamp/1000-f.attempted<300} onClick={()=>load('weather')}>{stamp/1000-f.attempted<300?'Checked recently':'Check forecast'}</button></section>
+            {hosted?<p>Hourly refresh</p>:<button className="quiet" disabled={busy||stamp/1000-f.attempted<300} onClick={()=>load('weather')}>{stamp/1000-f.attempted<300?'Checked recently':'Check forecast'}</button>}</section>
           <div className="title"><h2>Proposed transfers</h2>
           <button disabled={busy||!plans.recommended.lines.length||plans.recommended.lines.length>20} onClick={()=>load('approve',{id:plans.token})}>Approve {plans.recommended.supplied} units</button></div>
           <p>{shortage-plans.recommended.supplied} units would remain unmet. Only unreserved demand is considered.</p>
@@ -326,7 +354,7 @@ function Landing(){
     ['Reserve','Eight set aside for tonight','A shelter in Saket requests eight. The coordinator approves the transfer, leaving four for other shelters.'],
     ['Deliver','One volunteer takes the load','The volunteer claims eight blankets, records pickup and confirms arrival. The desk can trace every handoff.']
   ]
-  return <><header><Brand/><a className="enter" href="#desk">{local?'Open local demo':'Staff sign-in'} ↗</a></header>
+  return <><header><Brand/><a className="enter" href="#desk">{hosted?'Try the demo':local?'Open local demo':'Staff sign-in'} ↗</a></header>
     <main className="front">
       <div><small>DELHI / WINTER RELIEF</small><h1>From a shelf<br/>to a shelter<span className="stop">.</span></h1>
       <p>When a cold night sets in, see which Delhi shelters still need blankets, where to find them and who can deliver them.</p>

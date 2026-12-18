@@ -203,3 +203,7 @@ body:has(dialog[open]){overflow:hidden}
  .mapTools select{flex:auto;min-width:0}
 }
 @media(prefers-reduced-motion:no-preference){.swatches i{transition:background-color .22s ease}}
+.training{padding:12px max(4vw,calc(50% - 635px));display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#efe5d4;border-bottom:1px solid var(--line)}
+.training p{font-size:14px;color:#504952;margin:0}
+.training div{flex:1 1 300px}
+@media(max-width:600px){.training{gap:6px}.training button{width:100%}}
