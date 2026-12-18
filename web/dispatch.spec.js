@@ -64,7 +64,7 @@ test('plan across zones and review shortages',async({page})=>{
   await expect(page.getByRole('cell',{name:'First received',exact:true})).toBeVisible()
   await page.screenshot({animations:'disabled',path:'allocation.png',fullPage:true})
   await page.getByRole('button',{name:/Approve [1-9]/}).click()
-  await expect(page.getByRole('button',{name:'Approve 0 units'})).toBeDisabled()
+  await expect(page.getByRole('region',{name:'Allocation outcome'})).toContainText('awaiting pickup')
   await click('Dispatch')
   await expect(page.getByText('Awaiting volunteer',{exact:true}).first()).toBeVisible()
 })

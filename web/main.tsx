@@ -76,7 +76,7 @@ function App(){
         if(key)await fetch('/api/v1/reset',{method:'POST',headers:{'X-Rehearsal':key,'X-Demo-Role':role},signal:AbortSignal.timeout(4000)}).catch(()=>{})
         sessionStorage.removeItem('desk');location.reload()
       }}>Reset demo</button></div>}
-    {role?<Desk key={role} role={role}/>:<main><h1>Team sign-in</h1>
+    {role?<Desk key={role} role={role} switchRole={next=>{setRole(next);window.scrollTo(0,0)}}/>:<main><h1>Team sign-in</h1>
       {!pool||!client?<p>Connect a Cognito user pool to enable staff access.</p>:
       <form onSubmit={login}>{!challenge&&<input required type="email" placeholder="Email" aria-label="Email" name="email"/>}
         <input required key={String(challenge)} type="password" aria-label="Password" placeholder={challenge?'New password':'Password'} name="password"/>
@@ -84,7 +84,7 @@ function App(){
   </>
 }
 
-function Desk({role}:{role:string}){
+function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
   const [data,setData]=useState<Board>()
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -181,6 +181,9 @@ function Desk({role}:{role:string}){
   const zones=(label:string,options?:string[])=><label>{label}<select name="centre" aria-label={label}>{(options??Object.keys(data?.zones??{}).sort()).map(k=><option key={k} value={k}>{data?.zones[k].name}</option>)}</select></label>
   const entries=Object.entries(data?.requests??{}).sort(([a,x],[b,y])=>Number(gap(y)>0)-Number(gap(x)>0)||Number(y.deadline<=stamp/1000)-Number(x.deadline<=stamp/1000)||y.risk-x.risk||x.deadline-y.deadline||a.localeCompare(b))
   const jobs=Object.entries(data?.assignments??{}).sort(([a],[b])=>Number(b.slice(1))-Number(a.slice(1)))
+  const openJobs=jobs.filter(([,j])=>j.status==='OPEN')
+  const underway=jobs.filter(([,j])=>['CLAIMED','IN_TRANSIT'].includes(j.status))
+  const waiting=openJobs.reduce((total,[,j])=>total+j.quantity,0)
   const remaining=(data?.capacity??0)-jobs.reduce((count,[,j])=>count+(['CLAIMED','IN_TRANSIT'].includes(j.status)?j.quantity:0),0)
   const matches=entries.filter(([,r])=>(!focus||gap(r)>0)&&(r.shelter+' '+data?.zones[r.zone].name).toLowerCase().includes(filter.trim().toLowerCase()))
   const stock=(k:string,item:string)=>data?.inventory?.[k==='central'?item:k+'/'+item]
@@ -227,11 +230,23 @@ function Desk({role}:{role:string}){
             <p>{f.updated?date(f.updated*1000)+' IST · ':''}{!f.updated||stamp/1000-f.updated>21600?'Weather excluded from scoring':f.attempted>f.updated?'Cached · latest update failed':'Included in priority'}</p>
             <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo · CC BY 4.0</a></div>
             {hosted?<p>Hourly refresh</p>:<button className="quiet" disabled={busy||stamp/1000-f.attempted<300} onClick={()=>load('weather')}>{stamp/1000-f.attempted<300?'Checked recently':'Check forecast'}</button>}</section>
+          {!plans.recommended.lines.length?<section className="handoff" aria-label="Allocation outcome">
+            <small>DISPATCH UPDATE</small>
+            <h2>{waiting?waiting+' units awaiting pickup':underway.length?'Deliveries in progress':shortage?'Matching supplies needed':entries.length?'All requests covered':'No shelter requests yet'}</h2>
+            {openJobs.map(([id,j])=><div className="dispatchLine" key={id}>
+              <span>{data.zones[j.centre].name} → {data.requests[j.request].shelter}</span>
+              <b>{j.quantity} {data.requests[j.request].item}{j.quantity===1?'':'s'}</b>
+            </div>)}
+            <p>{shortage?shortage+' units still need supplies.':'No unmet demand.'} {waiting?'Volunteers must claim each transfer before pickup.':underway.length?'Check the delivery board for progress.':''}</p>
+            {local&&waiting>0?<button onClick={()=>switchRole('VOLUNTEER')}>Open volunteer board</button>:
+              <button onClick={()=>show(waiting||underway.length||!entries.length?'Dispatch':shortage?'Stock':'Activity')}>{waiting||underway.length?'View dispatch':!entries.length?'Open requests':shortage?'Receive supplies':'Review handoffs'}</button>}
+          </section>:<>
           <div className="title"><h2>Proposed transfers</h2>
           <button disabled={busy||!plans.recommended.lines.length||plans.recommended.lines.length>20} onClick={()=>load('approve',{id:plans.token})}>Approve {plans.recommended.supplied} units</button></div>
           <p>{shortage-plans.recommended.supplied} units would remain unmet. Only unreserved demand is considered.</p>
+          {plans.recommended.urgentUnits!==plans.first.urgentUnits&&<p className="impact">High-exposure requests would receive <b>{plans.recommended.urgentUnits} units</b> under this plan, compared with <b>{plans.first.urgentUnits}</b> in arrival order.</p>}
           {plans.recommended.lines.length>20&&<p>More than 20 transfers. Reserve some individually before approving.</p>}
-          {!plans.recommended.lines.length&&<p>Record available supplies and matching requests to generate a plan.</p>}
+
           {plans.recommended.lines.map(l=>{
             const r=data.requests[l.request]
             return <article key={l.request+l.centre}><div><b>{data.zones[l.centre].name} → {r.shelter}</b>
@@ -242,6 +257,7 @@ function Desk({role}:{role:string}){
           <h2>Compare strategies</h2><Comparison plans={plans} demand={shortage}/><p>Same stock and demand. High exposure counts units assigned to requests marked high. Distances sum straight-line zone estimates per transfer.</p>
           <div className="scroll" tabIndex={0}><table><thead><tr><th>Method</th><th>Units</th><th>High exposure</th><th>Requests served</th><th>km</th></tr></thead>
           <tbody>{[plans.recommended,plans.first,plans.largest].map(p=><tr key={p.strategy}><td>{p.strategy}</td><td>{p.supplied}</td><td>{p.urgentUnits}</td><td>{p.reached}</td><td>{p.km}</td></tr>)}</tbody></table></div>
+          </>}
         </>}
         {pane==='Dispatch'&&<>
           {admin&&<Overview data={data} shortage={shortage} show={show}/>}
@@ -281,6 +297,9 @@ function Desk({role}:{role:string}){
             {admin&&jobs.length>0&&<div className="switch">{['All','Open','In progress','Delivered'].map(x=><button key={x} aria-pressed={jobFilter===x} onClick={()=>setJobFilter(x)}>{x}</button>)}</div>}
             {admin&&jobs.length>0&&!jobs.some(([,j])=>jobMatches(j,jobFilter))&&<p>No deliveries in this view.</p>}
             {!jobs.length&&<p>Reserved supplies will appear here for pickup.</p>}
+            {driver&&history&&<div className="next">
+              {openJobs.length||underway.length?<><b>{openJobs.length+underway.length} active {openJobs.length+underway.length===1?'delivery':'deliveries'}</b><button onClick={()=>setHistory(false)}>Continue deliveries</button></>:local?<><b>No active deliveries</b><button onClick={()=>switchRole('COORDINATOR')}>Return to coordinator</button></>:<b>No active deliveries</b>}
+            </div>}
             {driver&&jobs.length>0&&<div className="switch"><button aria-pressed={!history} onClick={()=>setHistory(false)}>Active</button><button aria-pressed={history} onClick={()=>setHistory(true)}>History</button></div>}
             {driver&&jobs.length>0&&!jobs.some(([,j])=>closed(j)===history)&&<p>{history?'No past deliveries.':'No active deliveries. New assignments appear here.'}</p>}
             {jobs.filter(([,j])=>driver?closed(j)===history:jobMatches(j,jobFilter)).sort(([,a],[,b])=>driver?rank(a)-rank(b):0).map(([id,j])=>{
