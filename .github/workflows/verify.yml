@@ -62,3 +62,28 @@ jobs:
             web/package-lock.json
             web/test-results
           retention-days: 5
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sh check.sh
+      - run: cd web && npm ci --ignore-scripts && VITE_REHEARSAL=true npm run build
+      - name: Test disposable desks
+        run: |
+          java -cp target/check relay.Demo &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 6 --retry-connrefused -fsS http://localhost:8080/api/v1/health
+          cd web
+          npx --no-install playwright test --config=rehearsal.config.js
+      - name: Verify the live demo
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: cd web && LIVE=yes npx --no-install playwright test --config=rehearsal.config.js
