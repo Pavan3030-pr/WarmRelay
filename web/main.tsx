@@ -88,6 +88,8 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
   const [data,setData]=useState<Board>()
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  const [expired,setExpired]=useState(false)
+  const expiredRef=useRef(false)
   const [offline,setOffline]=useState(false)
   const [notice,setNotice]=useState('')
   useEffect(()=>{
@@ -107,6 +109,7 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
   const retry=useRef(new Map<string,string>())
   const lock=useRef(false)
   async function request(path:string,body?:URLSearchParams,key?:string){
+    if(expiredRef.current)throw Error('Practice session expired.')
     const headers:Record<string,string>={}
     if(local) headers['X-Demo-Role']=role
     else {
@@ -118,12 +121,9 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
     if(key) headers['Idempotency-Key']=key
     const response=await fetch('/api/v1/'+path,{method:body?'POST':'GET',headers,body,signal:AbortSignal.timeout(hosted&&!body?95000:15000)})
     if(hosted&&response.status===401){
-      sessionStorage.removeItem('desk')
-      if(!body&&!data){
-        headers['X-Rehearsal']=await session()
-        const fresh=await fetch('/api/v1/dashboard',{headers,signal:AbortSignal.timeout(15000)})
-        if(fresh.ok)return fresh.json()
-      }
+      expiredRef.current=true
+      setExpired(true)
+      entry.current?.close()
       throw Error('Practice session expired. Reset the demo to start again.')
     }
     if(response.status>=500) throw Error('The desk is unavailable. Retry the same action when connected.')
@@ -145,7 +145,11 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
         if(action==='deliver'||action==='cancel')setHistory(true)
         if(action==='request'){setFilter('');setFocus(false);entry.current?.close()}
         if(action!=="resize") formElement?.reset()
-        const messages:Record<string,string>={receive:'Stock received',request:'Request added',register:'Capacity registered',reserve:'Stock reserved',resize:'Request updated',approve:'Transfers approved',cancel:'Supplies released',claim:'Delivery claimed',pickup:'Pickup recorded',deliver:'Delivery confirmed',weather:'Forecast checked'}
+        if(action==='register'){
+          const editor=formElement?.closest('details')
+          if(editor)editor.open=false
+        }
+        const messages:Record<string,string>={receive:'Stock received',request:'Request added',register:data?.capacity?'Capacity updated':'Capacity registered',reserve:'Stock reserved',resize:'Request updated',approve:'Transfers approved',cancel:'Supplies released',claim:'Delivery claimed',pickup:'Pickup recorded',deliver:'Delivery confirmed',weather:'Forecast checked'}
         setNotice(action==='weather'?'Forecast checked':(messages[action]??'Saved')+' · '+receipt.id)
       }
       setData(await request('dashboard'));setOffline(false);setStamp(Date.now())
@@ -155,7 +159,7 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
   useEffect(()=>{
     void load()
     const timer=setInterval(async()=>{
-      if(lock.current || document.hidden)return
+      if(lock.current || expiredRef.current || document.hidden)return
       try{
         const fresh:Board=await request('dashboard')
         if(!lock.current){setData(old=>old && old.revision>fresh.revision?old:fresh);setOffline(false);setStamp(Date.now())}
@@ -201,6 +205,10 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
       return
     }
     setJobFilter('All');setError('');setPane(p);setFilter('');setFocus(false);setNotice('');window.scrollTo(0,0)}
+  if(expired)return <main><section className="handoff" role="alert">
+    <h1>Practice session expired</h1><p>The server no longer has this desk. Start a new practice session with the original sample data. Pending changes will not carry over.</p>
+    <button onClick={()=>{sessionStorage.removeItem('desk');location.reload()}}>Start fresh desk</button>
+  </section></main>
   return <div className={admin?"shell":"shell single"}>
     <nav aria-label="Workspace" hidden={!data}><small>WORKSPACE</small>{menu.map(p=><button key={p} aria-pressed={p===pane||!admin} onClick={()=>show(admin?p:'Dispatch')}><SymbolMark name={p}/>{p}</button>)}
       {admin && <div className="rail"><small>DELHI / IST</small><p>6 collection zones</p><p>Updated {time(stamp/1000)}</p></div>}
@@ -261,7 +269,11 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
         </>}
         {pane==='Dispatch'&&<>
           {admin&&<Overview data={data} shortage={shortage} show={show}/>}
-          {driver?(data.capacity?<aside><div><b>{remaining} of {data.capacity}</b> units free</div><span>{data.capacity-remaining} assigned</span></aside>:form('register','Register capacity')):<>
+          {driver?(data.capacity?<><aside><div><b>{remaining} of {data.capacity}</b> units free</div><span>{data.capacity-remaining} assigned</span></aside>
+            <details className="capacityEditor"><summary>Change capacity</summary>
+              <p>Enter the total you can carry. Your current load is {data.capacity-remaining} units.</p>
+              {form('register','Save capacity',null,'',10000,data.capacity)}
+            </details></>:form('register','Register capacity')):<>
             <div className="title queue"><h2 id="demand" tabIndex={-1}>Demand by shelter</h2>
               <button onClick={()=>{setError('');entry.current?.showModal()}}>＋ New request</button>
             </div>

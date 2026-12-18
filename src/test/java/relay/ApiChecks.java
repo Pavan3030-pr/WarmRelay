@@ -21,6 +21,14 @@ public class ApiChecks {
         check(api.handle(shelter,"POST","/api/v1/reserve","id=R1&quantity=4","reserve2").status()==403);
         check(api.handle(driver(1),"POST","/api/v1/register","quantity=3","register1").status()==200);
         check(api.handle(driver(1),"POST","/api/v1/claim","id=A3","claim001").status()==409);
+        check(api.handle(driver(1),"POST","/api/v1/register","quantity=4","register2").status()==200);
+        check(api.handle(driver(1),"POST","/api/v1/claim","id=A3","claim002").status()==200);
+        check(api.handle(driver(1),"POST","/api/v1/register","quantity=2","register3").status()==409);
+        check(api.handle(driver(1),"POST","/api/v1/pickup","id=A3","pickup01").status()==200);
+        check(api.handle(driver(1),"POST","/api/v1/register","quantity=2","register4").status()==409);
+        check(api.handle(driver(1),"POST","/api/v1/deliver","id=A3","deliver1").status()==200);
+        check(api.handle(driver(1),"POST","/api/v1/register","quantity=2","register5").status()==200);
+        check(api.handle(admin,"POST","/api/v1/register","quantity=2","register6").status()==403);
         System.out.println("PASS: API isolation, malformed form, missing key, permission and capacity checks");
     }
 }

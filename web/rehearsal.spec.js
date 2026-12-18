@@ -155,3 +155,48 @@ test('automated accessibility review of main views',async({page})=>{
     await scan(role)
   }
 })
+
+test('a volunteer can correct capacity without releasing the load',async({page})=>{
+  await page.setViewportSize({width:360,height:780})
+  await page.goto('/#desk')
+  const button=name=>page.getByRole('button',{name,exact:true})
+  await button('Allocation').click()
+  await button('Approve 16 units').click()
+  await button('Open volunteer board').click()
+  await page.getByLabel('Register capacity quantity').fill('1')
+  await button('Register capacity').click()
+  await expect(button('Claim')).toHaveCount(0)
+  const change=async n=>{
+    await page.getByText('Change capacity',{exact:true}).click()
+    await page.getByLabel('Save capacity quantity').fill(String(n))
+    await button('Save capacity').click()
+  }
+  await change(20)
+  await expect(button('Claim')).toHaveCount(2)
+  await button('Claim').first().click()
+  await expect(button('Pick up')).toBeVisible()
+  await change(1)
+  await expect(page.getByRole('alert')).toContainText('below your current load')
+  await expect(button('Pick up')).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+})
+
+test('an expired desk cannot replay approval on a replacement desk',async({page})=>{
+  let sessions=0,approvals=0
+  page.on('request',r=>{if(r.url().endsWith('/api/v1/session'))sessions++})
+  await page.goto('/#desk')
+  const button=name=>page.getByRole('button',{name,exact:true})
+  await button('Allocation').click()
+  await page.route('**/api/v1/approve',route=>{
+    approvals++
+    return route.fulfill({status:401,json:{error:'Demo expired'}})
+  })
+  await button('Approve 16 units').click()
+  await expect(page.getByRole('alert')).toContainText('Practice session expired')
+  await expect(button('Approve 16 units')).toHaveCount(0)
+  expect(sessions).toBe(1)
+  await button('Start fresh desk').click()
+  await expect(page.getByRole('region',{name:'Dispatch summary'})).toContainText('16 units ready to allocate')
+  expect(sessions).toBe(2)
+  expect(approvals).toBe(1)
+})

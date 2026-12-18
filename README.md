@@ -79,7 +79,7 @@ Open http://127.0.0.1:5173 and choose **Open local demo**. The development role 
 
 The Network view plots approximate service-zone centres. These are planning coordinates, not claimed shelter sites. Enter a shelter name, zone, item, quantity, exposure and hours until delivery. Review **Allocation** to see proposed source centres, scores, distances and remaining shortages before accepting. **Dispatch** also allows individual reservations. Releasing an uncollected job makes supplies available for a revised recommendation. No automatic diversion of goods in transit occurs.
 
-Priority combines 30 points for the fraction of a request outstanding, 10/20/30 for reported exposure, 5/12/20/25 for deadline pressure and up to 15 for cold weighted by exposure. Scores are unvalidated planning heuristics. When enough units exist for every request of the same item, each gets a first share capped by its gap and half the equal share rounded down (minimum one). Remaining units go in score order, ties by request sequence. The nearest stocked zone supplies each transfer first. Two comparison strategies skip the fair share and use request sequence or largest gap. The comparison is calculated from the current snapshot. Distance is approximate zone-to-zone straight-line distance summed once per transfer, not road mileage. Driver capacity is enforced at claim time. Split large transfers manually if a smaller vehicle is needed.
+Priority combines 30 points for the fraction of a request outstanding, 10/20/30 for reported exposure, 5/12/20/25 for deadline pressure and up to 15 for cold weighted by exposure. Scores are unvalidated planning heuristics. When enough units exist for every request of the same item, each gets a first share capped by its gap and half the equal share rounded down (minimum one). Remaining units go in score order, ties by request sequence. The nearest stocked zone supplies each transfer first. Two comparison strategies skip the fair share and use request sequence or largest gap. The comparison is calculated from the current snapshot. Distance is approximate zone-to-zone straight-line distance summed once per transfer, not road mileage. Volunteers can correct their capacity under **Change capacity**. Both claims and capacity changes check the current load in the same transaction. Split large transfers manually if a smaller vehicle is needed.
 
 A local timer checks every minute. The SAM schedule runs every five minutes when deployed. Both release only unclaimed jobs after one hour. The coordinator sees in-app alerts for shortages, deadlines, cold and approaching expiry, updated on refresh or every minute. No third-party notification provider is required.
 
@@ -109,7 +109,7 @@ All paths start with `/api/v1`. Responses are JSON. POST requests use URL-encode
 | POST /reserve | id (request), quantity, centre | Coordinator |
 | POST /approve | id (dashboard plans.token) | Coordinator |
 | POST /weather | empty, throttled refresh | Coordinator |
-| POST /register | quantity (carrying capacity) | Volunteer |
+| POST /register | quantity (set or change carrying capacity, at least the current claimed and in-transit load) | Volunteer |
 | POST /claim | id (assignment) | Registered volunteer |
 | POST /pickup, /deliver | id (assignment) | Assigned volunteer |
 | POST /cancel | id (assignment) | Coordinator or assigned volunteer |

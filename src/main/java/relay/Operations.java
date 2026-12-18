@@ -10,6 +10,11 @@ public final class Operations {
     public enum Status { OPEN, CLAIMED, IN_TRANSIT, DELIVERED, CANCELLED }
     public record Stock(int received, int available, int reserved, int transit, int delivered) {}
     public record Need(String owner, String shelter, String item, int required, int committed, int delivered, String zone,int risk,long deadline) {}
+    private static long assigned(Map<String,Job> jobs,String driver){
+        return jobs.values().stream().filter(j->driver.equals(j.driver)
+            && (j.status==Status.CLAIMED || j.status==Status.IN_TRANSIT))
+            .mapToLong(Job::quantity).sum();
+    }
     public record Job(String request, int quantity, Status status, String driver,String centre,long expires) {}
     public record Event(long revision, String time, String actor, String action, String id, int quantity) {}
     public record Command(String action, String id, String item, String shelter, int quantity,String centre,int risk,int hours) {
@@ -158,7 +163,7 @@ public final class Operations {
             case "register" -> {
                 allow(a, Role.VOLUNTEER);
                 id = a.id;
-                require(!people.containsKey(id), 409, "Already registered");
+                require(n>=assigned(jobs,id),409,"Capacity cannot be below your current load. Complete or release a delivery first.");
                 people.put(id,n);
             }
             case "request" -> {
@@ -197,8 +202,7 @@ public final class Operations {
                     allow(a,Role.VOLUNTEER);
                     require(j.status == Status.OPEN && clock<j.expires,409,"Assignment unavailable");
                     int limit = people.getOrDefault(a.id,0);
-                    long busy = jobs.values().stream().filter(x -> a.id.equals(x.driver)
-                        && (x.status == Status.CLAIMED || x.status == Status.IN_TRANSIT)).mapToLong(Job::quantity).sum();
+                    long busy = assigned(jobs,a.id);
                     require(limit >= busy+n,409,"Register or free up carrying capacity");
                     driver = a.id;
                     status = Status.CLAIMED;
