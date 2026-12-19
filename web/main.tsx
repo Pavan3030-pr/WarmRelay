@@ -149,7 +149,7 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
           const editor=formElement?.closest('details')
           if(editor)editor.open=false
         }
-        const messages:Record<string,string>={receive:'Stock received',request:'Request added',register:data?.capacity?'Capacity updated':'Capacity registered',reserve:'Stock reserved',resize:'Request updated',approve:'Transfers approved',cancel:'Supplies released',claim:'Delivery claimed',pickup:'Pickup recorded',deliver:'Delivery confirmed',weather:'Forecast checked'}
+        const messages:Record<string,string>={receive:'Stock received',request:'Request added',register:data?.capacity?'Capacity updated':'Capacity registered',reserve:'Stock reserved',resize:'Request updated',approve:'Transfers approved',cancel:'Supplies released',claim:'Delivery claimed',pickup:'Pickup recorded',deliver:'Delivery confirmed',weather:'Forecast checked',reopen:'Assignment reopened',return:'Physical return reconciled',partial:'Partial delivery recorded'}
         setNotice(action==='weather'?'Forecast checked':(messages[action]??'Saved')+' · '+receipt.id)
       }
       setData(await request('dashboard'));setOffline(false);setStamp(Date.now())
@@ -170,7 +170,8 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
   const admin=data?.actor.role==='COORDINATOR'
   const driver=data?.actor.role==='VOLUNTEER'
   const button=(action:string,id:string,label:string)=><button className={action==="cancel"?"release":""} key={action} disabled={busy} onClick={()=>{
-    if(action!=='cancel'||window.confirm('Release '+id+' and return its supplies to available stock?')) void load(action,{id})
+    const prompts:Record<string,string>={cancel:'Release '+id+' and return its supplies to available stock?',reopen:'Reopen '+id+' for another volunteer? Reserved stock stays allocated.',return:'Confirm all remaining supplies for '+id+' have physically returned to the original collection centre. Continue?'}
+    if(!prompts[action]||window.confirm(prompts[action])) void load(action,{id})
   }}>{label}</button>
   function form(action:string,label:string,children?:ReactNode,id='',max=10000,initial?:number){
     return <form className={action} onSubmit={e=>{
@@ -330,6 +331,9 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
               <div className="actions">{driver&&j.status==='OPEN'&&data.capacity>0&&(stamp/1000>=j.expires?<p>Claim window closed</p>:remaining<j.quantity?<p>Needs {j.quantity} units of capacity · {remaining} free</p>:button('claim',id,'Claim'))}
               {driver&&j.status==='CLAIMED'&&button('pickup',id,'Pick up')}
               {driver&&j.status==='IN_TRANSIT'&&button('deliver',id,'Confirm delivery')}
+              {driver&&j.status==='IN_TRANSIT'&&j.quantity>1&&<details><summary>Record partial delivery</summary><p>Enter only the units received by the shelter. Remaining supplies stay in transit.</p>{form('partial','Record partial delivery',null,id,j.quantity-1)}</details>}
+              {admin&&j.status==='CLAIMED'&&button('reopen',id,'Reassign volunteer')}
+              {admin&&j.status==='IN_TRANSIT'&&button('return',id,'Confirm physical return')}
               {(j.status==='CLAIMED'||(admin&&j.status==='OPEN'))&&button('cancel',id,'Release')}</div></article>
             })}</>}
         </>}
