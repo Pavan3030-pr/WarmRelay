@@ -438,6 +438,10 @@ function Landing(){
           <div aria-live="polite" className="sampleCounts">{['Available','Reserved','Delivered'].map((name,i)=><span key={name}><b>{samples[i]}</b> {name}</span>)}</div>
         </div>
       </section>
+      <section className="impact" aria-labelledby="impact-title">
+        <div><small>THE ALLOCATION ENGINE</small><h2 id="impact-title">Put the highest exposure first.</h2><p>Compare allocation strategies before approving transfers. Keep every unit traceable from donation to delivery.</p></div>
+        <div className="impact-evidence"><div><b>85.90%</b><span>High-exposure demand covered</span></div><div><b>67.48%</b><span>Arrival-order baseline</span></div><div><b>10,000</b><span>Seeded simulation scenarios</span></div><p>Aggregate synthetic benchmark, not measured field outcomes. <a href="https://github.com/Pavan3030-pr/WarmRelay#readme">Review methodology</a>.</p></div>
+      </section>
     </main></>
 }
 
