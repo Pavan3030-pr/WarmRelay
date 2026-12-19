@@ -6,9 +6,34 @@ Parameters:
     Type: String
     Default: ''
     Description: Optional email for operational alerts; subscription confirmation required
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    Description: Optional account-wide monthly cost alert in USD; zero disables it
 Conditions:
+  HasBudget: !And [!Not [!Equals [!Ref MonthlyBudgetUsd, 0]], !Condition HasAlarmEmail]
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
 Resources:
+  CostBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBudget
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlarmEmail
   AlarmTopic:
     Type: AWS::SNS::Topic
     Condition: HasAlarmEmail
