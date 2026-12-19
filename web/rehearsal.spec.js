@@ -324,3 +324,18 @@ test('local security limits reject excessive requests and invalid health methods
   expect(other.status()).toBe(201)
   expect((await request.get('/api/v1/dashboard',{headers:{...headers,'X-Rehearsal':(await other.json()).key}})).status()).toBe(200)
 })
+
+
+test('oversized request body is rejected without mutating the desk',async({request})=>{
+  test.skip(process.env.LIVE==='yes','Resource limit tests run only on isolated CI')
+  const session=await request.post('/api/v1/session',{headers:{'X-Rehearsal':'start'}})
+  expect(session.status()).toBe(201)
+  const headers={'X-Rehearsal':(await session.json()).key,'X-Demo-Role':'COORDINATOR'}
+  const before=await request.get('/api/v1/dashboard',{headers})
+  expect(before.ok()).toBeTruthy()
+  const rejected=await request.post('/api/v1/receive',{headers,data:'x'.repeat(2049)})
+  expect(rejected.status()).toBe(413)
+  const after=await request.get('/api/v1/dashboard',{headers})
+  expect(after.ok()).toBeTruthy()
+  expect((await after.json()).inventory).toEqual((await before.json()).inventory)
+})
