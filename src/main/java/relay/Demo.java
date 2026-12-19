@@ -24,7 +24,9 @@ public final class Demo {
         int requestsInWindow;
         boolean allow(long time){
             if(time-windowStart>=60){windowStart=time;requestsInWindow=0;}
-            return requestsInWindow++<120;
+            if(requestsInWindow>=120)return false;
+            requestsInWindow++;
+            return true;
         }
         volatile String client="";
         Desk(){
@@ -130,6 +132,11 @@ public final class Demo {
             default -> null;
         };
         if(actor==null){fail(x,401,"Choose a demo role");return;}
+        String length=request.getFirst("Content-Length");
+        if(length!=null){
+            try{if(Long.parseLong(length)>2048){fail(x,413,"Request too large");return;}}
+            catch(NumberFormatException e){fail(x,400,"Invalid content length");return;}
+        }
         byte[] body=x.getRequestBody().readNBytes(2049);
         if(body.length>2048){fail(x,413,"Request too large");return;}
         Api.Response response;
