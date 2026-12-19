@@ -1,7 +1,24 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: WarmRelay multi-centre relief dispatch
+Parameters:
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Optional email for operational alerts; subscription confirmation required
+Conditions:
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
 Resources:
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlarmEmail
+  AlarmSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlarmEmail
+    Properties:
+      TopicArn: !Ref AlarmTopic
+      Protocol: email
+      Endpoint: !Ref AlarmEmail
   Ledger:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain
@@ -105,6 +122,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmDescription: WarmRelay Lambda invocation failures
+      AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref 'AWS::NoValue']
       Namespace: AWS/Lambda
       MetricName: Errors
       Dimensions:
@@ -120,6 +138,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmDescription: WarmRelay Lambda throttled invocations
+      AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref 'AWS::NoValue']
       Namespace: AWS/Lambda
       MetricName: Throttles
       Dimensions:
