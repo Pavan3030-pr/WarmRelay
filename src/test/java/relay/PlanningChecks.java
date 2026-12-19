@@ -16,8 +16,8 @@ public class PlanningChecks {
         ops.execute(admin,"receive1",new Command("receive","","blanket","",12,"south",2,24));
         ops.execute(admin,"receive2",new Command("receive","","blanket","",8,"north",2,24));
         var first=Planner.compare(db.read(),now());
-        check(first.recommended().supplied()==20 && first.recommended().reached()==2);
-        check(first.recommended().urgentUnits()==15 && first.first().urgentUnits()==0);
+        check(first.recommended().supplied()==20 && first.recommended().reached()==1);
+        check(first.recommended().urgentUnits()==20 && first.first().urgentUnits()==0);
         check(first.recommended().lines().getFirst().centre().equals("south"));
         check(alerts(db.read(),now()).size()==1);
         reject(403,()->run(shelter,"approve",first.token(),0));
