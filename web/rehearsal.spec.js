@@ -309,3 +309,18 @@ test('recover a delivery through reassignment, partial receipt and physical retu
   expect(board.audit.map(e=>e.action)).toEqual(expect.arrayContaining(['reopen','partial','return']))
   console.log('PASS browser recovery and stock reconciliation')
 })
+
+test('local security limits reject excessive requests and invalid health methods',async({request})=>{
+  test.skip(process.env.LIVE==='yes','Resource limit tests run only on isolated CI')
+  expect((await request.post('/api/v1/health')).status()).toBe(405)
+  const session=await request.post('/api/v1/session',{headers:{'X-Rehearsal':'start'}})
+  expect(session.status()).toBe(201)
+  const headers={'X-Rehearsal':(await session.json()).key,'X-Demo-Role':'COORDINATOR'}
+  for(let i=0;i<120;i++)expect((await request.get('/api/v1/dashboard',{headers})).status()).toBe(200)
+  const limited=await request.get('/api/v1/dashboard',{headers})
+  expect(limited.status()).toBe(429)
+  expect(limited.headers()['retry-after']).toBe('60')
+  const other=await request.post('/api/v1/session',{headers:{'X-Rehearsal':'start'}})
+  expect(other.status()).toBe(201)
+  expect((await request.get('/api/v1/dashboard',{headers:{...headers,'X-Rehearsal':(await other.json()).key}})).status()).toBe(200)
+})
