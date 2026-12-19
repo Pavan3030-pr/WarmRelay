@@ -227,7 +227,7 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
         {pane==='Stock'&&<>
           <h2>Receive supplies</h2>{form('receive','Receive',<>{zones('Receiving centre')}{items}</>)}
           <InventoryChart data={data}/><h2>By collection centre</h2>
-          {Object.keys(data.inventory??{}).length?<div className="scroll" tabIndex={0}><table><thead><tr>{['Centre','Item','Available','Reserved','In transit','Delivered'].map(x=><th key={x}>{x}</th>)}</tr></thead>
+          {Object.keys(data.inventory??{}).length?<div className="scroll" tabIndex={0} role="region" aria-label="Inventory by collection centre"><table><thead><tr>{['Centre','Item','Available','Reserved','In transit','Delivered'].map(x=><th key={x}>{x}</th>)}</tr></thead>
           <tbody>{Object.entries(data.inventory??{}).sort(([a],[b])=>a.localeCompare(b)).map(([id,s])=>{
             const [z,item]=id.includes('/')?id.split('/'):['central',id]
             return <tr key={id}><td>{data.zones[z].name}</td><td>{item}</td><td>{s.available}</td><td>{s.reserved}</td><td>{s.transit}</td><td>{s.delivered}</td></tr>
@@ -270,15 +270,15 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
               <p>{l.request} · {l.distance} km · {risk[r.risk]} exposure · due {time(r.deadline)} IST</p></div>
               <span className="tag">Priority {l.score}/100</span><b>{l.quantity} {r.item}{l.quantity===1?'':'s'}</b></article>
           })}
-          <details><summary>How are transfers ranked?</summary><p>Up to 30 points each for exposure and unmet share, 25 for deadline and 15 for cold adjusted by exposure. When possible, a first pass shares up to half the pool equally, with at least one unit per request. Remaining stock goes to higher scores first, from the nearest available centre. These are planning assumptions.</p></details>
+          <details><summary>How are transfers ranked?</summary><p>High-exposure requests are allocated first, followed by medium and low exposure. Within each tier, the planner shares available stock where feasible, then prioritizes by score. It prefers a centre that can supply the full allocation, using distance to break ties. These are planning assumptions, not road routing or field outcome predictions.</p></details>
           <h2>Compare strategies</h2><Comparison plans={plans} demand={shortage}/><p>Same stock and demand. High exposure counts units assigned to requests marked high. Distances sum straight-line zone estimates per transfer.</p>
-          <div className="scroll" tabIndex={0}><table><thead><tr><th>Method</th><th>Units</th><th>High exposure</th><th>Requests served</th><th>Transfers</th><th>km</th></tr></thead>
+          <div className="scroll" tabIndex={0} role="region" aria-label="Allocation strategy comparison"><table><thead><tr><th>Method</th><th>Units</th><th>High exposure</th><th>Requests served</th><th>Transfers</th><th>km</th></tr></thead>
           <tbody>{[plans.recommended,plans.first,plans.largest].map(p=><tr key={p.strategy}><td>{p.strategy}</td><td>{p.supplied}</td><td>{p.urgentUnits}</td><td>{p.reached}</td><td>{p.lines.length}</td><td>{p.km}</td></tr>)}</tbody></table></div>
           </>}
         </>}
         {pane==='Dispatch'&&<>
           {admin&&<Overview data={data} shortage={shortage} show={show}/>}
-          {driver?(data.capacity?<><aside><div><b>{remaining} of {data.capacity}</b> units free</div><span>{data.capacity-remaining} assigned</span></aside>
+          {driver?(data.capacity?<><aside aria-label="Volunteer carrying capacity"><div><b>{remaining} of {data.capacity}</b> units free</div><span>{data.capacity-remaining} assigned</span><progress aria-label="Assigned carrying capacity" value={data.capacity-remaining} max={data.capacity}/></aside>
             <details className="capacityEditor"><summary>Change capacity</summary>
               <p>Enter the total you can carry. Your current load is {data.capacity-remaining} units.</p>
               {form('register','Save capacity',null,'',10000,data.capacity)}
