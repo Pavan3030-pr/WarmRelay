@@ -1,9 +1,9 @@
-FROM amazoncorretto:21-alpine-jdk AS backend
+FROM amazoncorretto:27-alpine-jdk AS backend
 WORKDIR /app
 COPY src/main/java/relay/ relay/
 RUN mkdir classes && javac -d classes relay/Api.java relay/Operations.java relay/Local.java relay/Weather.java relay/Planner.java relay/Demo.java
 
-FROM amazoncorretto:21-alpine-jdk
+FROM amazoncorretto:27-alpine-jdk
 WORKDIR /app
 COPY --from=backend /app/classes classes
 ENV API_ONLY=true
