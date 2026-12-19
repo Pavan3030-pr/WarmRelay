@@ -8,7 +8,51 @@ import static relay.Checks.check;
 
 /** A repeatable mix of donations, shortages, competing shelters and releases. */
 public final class InventoryChecks {
+    private static void recoveryChecks() {
+        var db=new Memory();
+        var ops=new Operations(db);
+        var desk=new Actor("desk",Role.COORDINATOR);
+        var first=new Actor("first",Role.VOLUNTEER);
+        var second=new Actor("second",Role.VOLUNTEER);
+        ops.execute(desk,"receive_1",new Command("receive","","blanket","",20));
+        String request=ops.execute(desk,"request_1",new Command("request","","blanket","Shelter",20)).id();
+        String job=ops.execute(desk,"reserve_1",new Command("reserve",request,"","",20)).id();
+        ops.execute(first,"register_1",new Command("register","","","",20));
+        ops.execute(second,"register_2",new Command("register","","","",20));
+        ops.execute(first,"claim_001",new Command("claim",job,"","",0));
+        var reserved=db.read().inventory();
+        ops.execute(desk,"reopen_01",new Command("reopen",job,"","",0));
+        check(db.read().inventory().equals(reserved));
+        check(db.read().assignments().get(job).status()==Status.OPEN);
+        check(db.read().assignments().get(job).driver().isEmpty());
+        ops.execute(first,"register_3",new Command("register","","","",1));
+        ops.execute(second,"claim_002",new Command("claim",job,"","",0));
+        ops.execute(second,"pickup_01",new Command("pickup",job,"","",0));
+        var partial=new Command("partial",job,"","",12);
+        var receipt=ops.execute(second,"partial_1",partial);
+        check(receipt.equals(ops.execute(second,"partial_1",partial)));
+        check(db.read().assignments().get(job).quantity()==8);
+        check(db.read().requests().get(request).delivered()==12);
+        check(db.read().requests().get(request).committed()==8);
+        check(db.read().inventory().values().iterator().next().equals(new Stock(20,0,0,8,12)));
+        ops.execute(second,"register_4",new Command("register","","","",8));
+        try {
+            ops.execute(first,"return_bad",new Command("return",job,"","",0));
+            throw new AssertionError("Unauthorized return accepted");
+        } catch(Failure e){check(e.code==403);}
+        var returned=new Command("return",job,"","",0);
+        var returnReceipt=ops.execute(desk,"return_01",returned);
+        check(returnReceipt.equals(ops.execute(desk,"return_01",returned)));
+        check(db.read().inventory().values().iterator().next().equals(new Stock(20,8,0,0,12)));
+        check(db.read().requests().get(request).committed()==0);
+        check(Planner.gap(db.read().requests().get(request))==8);
+        check(db.read().assignments().get(job).status()==Status.CANCELLED);
+        ops.execute(second,"register_5",new Command("register","","","",1));
+        System.out.println("PASS: reassignment, partial delivery, physical return, capacity and retry reconciliation");
+    }
+
     public static void main(String[] args) {
+        recoveryChecks();
         var rng = new Random(17);
         var zones = Planner.zones.keySet().stream().sorted().toList();
         var desk = new Actor("desk", Role.COORDINATOR);
