@@ -60,7 +60,7 @@ jobs:
       - run: npm audit --audit-level=high
         working-directory: web
         if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: dispatch-review
@@ -104,7 +104,7 @@ jobs:
         continue-on-error: true
         run: cd web && LIVE=yes npx --no-install playwright test --config=rehearsal.config.js --grep-invert 'automated accessibility review'
       - name: Save rehearsal build for offline demonstrations
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rehearsal-client
           path: web/dist/
