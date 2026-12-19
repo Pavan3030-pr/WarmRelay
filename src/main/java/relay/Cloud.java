@@ -9,8 +9,6 @@ import static relay.Operations.*;
 
 public final class Cloud {
     static final ObjectMapper JSON=new ObjectMapper();
-    /** Idempotency receipts only need to outlive realistic client retries. Audit events are kept forever. */
-    static final long RECEIPT_TTL_SECONDS=7L*24*3600;
     static final class Dynamo implements Store {
         private final DynamoDbClient client;
         private final String table;
@@ -63,20 +61,14 @@ public final class Cloud {
             }
             throw new Failure(409,"Ledger busy. Refresh");
         }
-        private void put(List<TransactWriteItem> tx,String pk,Object record){ put(tx,pk,record,0); }
-        private void put(List<TransactWriteItem> tx,String pk,Object record,long expiresAt){
+        private void put(List<TransactWriteItem> tx,String pk,Object record){
             var row=new HashMap<>(key(pk));
-            if(expiresAt>0)row.put("ttl",AttributeValue.fromN(Long.toString(expiresAt)));
             try{row.put("payload",AttributeValue.fromS(JSON.writeValueAsString(record)));}
             catch(Exception e){throw new IllegalStateException(e);}
             tx.add(TransactWriteItem.builder().put(Put.builder().tableName(table).item(row).build()).build());
         }
         private <T> void diff(List<TransactWriteItem> tx,String prefix,Map<String,T> before,Map<String,T> after){
-            diff(tx,prefix,before,after,0);
-        }
-        private <T> void diff(List<TransactWriteItem> tx,String prefix,Map<String,T> before,Map<String,T> after,long ttlSeconds){
-            long expiresAt=ttlSeconds>0?Operations.now()+ttlSeconds:0;
-            after.forEach((k,v)->{if(!v.equals(before.get(k)))put(tx,prefix+"#"+k,v,expiresAt);});
+            after.forEach((k,v)->{if(!v.equals(before.get(k)))put(tx,prefix+"#"+k,v);});
         }
         public boolean replace(State before,State after){
             var tx=new ArrayList<TransactWriteItem>();
@@ -91,7 +83,7 @@ public final class Cloud {
             diff(tx,"R",before.requests(),after.requests());
             diff(tx,"J",before.assignments(),after.assignments());
             diff(tx,"V",before.volunteers(),after.volunteers());
-            diff(tx,"I",before.receipts(),after.receipts(),RECEIPT_TTL_SECONDS);
+            diff(tx,"I",before.receipts(),after.receipts());
             for(Event e:after.audit())if(e.revision()>before.revision())put(tx,"A#"+e.revision(),e);
             if(!before.forecast().equals(after.forecast()))put(tx,"W#Delhi",after.forecast());
             try {client.transactWriteItems(b->b.transactItems(tx));cache=after;return true;}
