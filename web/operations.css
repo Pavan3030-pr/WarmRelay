@@ -217,3 +217,15 @@ body:has(dialog[open]){overflow:hidden}
 
 .front .watchDemo{display:inline-block;color:var(--ink);font-weight:600;margin:8px 0;padding:10px 16px;text-underline-offset:4px}
 @media(max-width:540px){.front .watchDemo{display:block;width:fit-content;padding-left:0}}
+
+/* Product evidence: scoped to landing, not operational impact messages. */
+.front > .impact{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(20px,4vw,48px);padding:clamp(22px,4vw,44px);margin:12px 0 0;border:1px solid var(--line);border-radius:14px;background:#fffbf3}
+.front > .impact h2{font:500 clamp(28px,3.5vw,42px)/1.12 Georgia,serif;margin:12px 0;letter-spacing:-.035em}
+.front > .impact p{font-size:15px;line-height:1.6;margin:8px 0;max-width:none}
+.impact-evidence{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-content:center}
+.impact-evidence>div{border-top:2px solid #b99480;padding-top:14px;min-width:0}
+.impact-evidence b{display:block;font:500 clamp(24px,3vw,38px)/1.2 Georgia,serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+.impact-evidence span{display:block;font-size:13px;line-height:1.5;margin-top:6px;color:#514752}
+.impact-evidence p{grid-column:1/-1}
+@media(max-width:800px){.front > .impact{grid-template-columns:1fr}.impact-evidence{gap:12px}}
+@media(max-width:420px){.impact-evidence{grid-template-columns:1fr}.impact-evidence>div{display:grid;grid-template-columns:100px 1fr;align-items:center;gap:12px}.impact-evidence span{margin:0}}
