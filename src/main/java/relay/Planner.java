@@ -85,7 +85,12 @@ public final class Planner {
                 remaining-=extra;
                 int count=amount.get(id)+extra;
                 while(count>0) {
-                    String z=pool.keySet().stream().min(Comparator.comparingDouble((String p)->km(r.zone(),p)).thenComparing(p->p)).orElseThrow();
+                    // Prefer a single feasible pickup over splitting a request across centres.
+                    // Within that choice retain nearest-centre routing and stable ties.
+                    final int needed=count;
+                    String z=pool.keySet().stream().min(Comparator
+                        .comparingInt((String p)->pool.get(p)>=needed?0:1)
+                        .thenComparingDouble(p->km(r.zone(),p)).thenComparing(p->p)).orElseThrow();
                     int n=Math.min(count,pool.get(z));
                     double d=km(z,r.zone());
                     lines.add(new Line(id,z,n,score(r,cold,now),Math.round(d*10)/10.0));
