@@ -190,7 +190,7 @@ public final class Operations {
                 jobs.put("A"+rev,new Job(id,n,Status.OPEN,"",c.centre,clock+3600));
                 id = "A"+rev;
             }
-            case "claim","pickup","deliver","cancel","expire","reopen","return" -> {
+            case "claim","pickup","deliver","cancel","expire","reopen","return","partial" -> {
                 Job j = find(jobs,id);
                 Need r = find(needs,j.request);
                 String slot=Planner.key(j.centre,r.item);
@@ -206,6 +206,19 @@ public final class Operations {
                     require(limit >= busy+n,409,"Register or free up carrying capacity");
                     driver = a.id;
                     status = Status.CLAIMED;
+                } else if (c.action.equals("partial")) {
+                    allow(a,Role.VOLUNTEER);
+                    require(driver.equals(a.id),403,"Wrong volunteer");
+                    require(j.status==Status.IN_TRANSIT,409,"Pickup required");
+                    int delivered=c.quantity;
+                    require(delivered>0 && delivered<n,400,"Partial quantity must be positive and below remaining load");
+                    stock.put(slot,new Stock(s.received,s.available,s.reserved,s.transit-delivered,s.delivered+delivered));
+                    needs.put(j.request,new Need(r.owner,r.shelter,r.item,r.required,r.committed-delivered,r.delivered+delivered,r.zone,r.risk,r.deadline));
+                    jobs.put("A"+rev,new Job(j.request,delivered,Status.DELIVERED,driver,j.centre,j.expires));
+                    jobs.put(id,new Job(j.request,n-delivered,Status.IN_TRANSIT,driver,j.centre,j.expires));
+                    audit.add(new Event(rev,Instant.now().toString(),a.id,c.action,id,delivered));
+                    receipts.put(token,new Receipt(c,id,rev));
+                    return new State(rev,Map.copyOf(stock),Map.copyOf(needs),Map.copyOf(jobs),Map.copyOf(people),List.copyOf(audit),Map.copyOf(receipts),old.forecast);
                 } else if (c.action.equals("return")) {
                     allow(a,Role.COORDINATOR);
                     require(j.status==Status.IN_TRANSIT,409,"Only dispatched stock can be reconciled as returned");
