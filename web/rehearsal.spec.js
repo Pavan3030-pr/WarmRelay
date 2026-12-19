@@ -359,3 +359,21 @@ test('landing evidence and interactive delivery story fit desktop and mobile',as
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
 })
+
+
+test('role workspaces expose guidance and fit narrow and wide screens',async({page})=>{
+  await page.setViewportSize({width:375,height:812})
+  await page.goto('/#desk')
+  const role=page.getByLabel('Demo role')
+  for(const [value,heading,guidance] of [['COORDINATOR','Operations desk','Track urgent shelter demand'],['SHELTER','Shelter requests','Submit supply needs'],['VOLUNTEER','Delivery board','Register carrying capacity']]){
+    await role.selectOption(value)
+    await expect(page.getByRole('heading',{name:heading,exact:true})).toBeVisible({timeout:100000})
+    await expect(page.locator('.workspace-context')).toContainText(guidance)
+    for(const width of [375,1440]){
+      await page.setViewportSize({width,height:900})
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await page.getByRole('button',{name:'Refresh ↻'}).focus()
+      await expect(page.getByRole('button',{name:'Refresh ↻'})).toBeFocused()
+    }
+  }
+})
