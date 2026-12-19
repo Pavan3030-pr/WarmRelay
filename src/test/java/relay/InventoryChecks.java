@@ -42,6 +42,28 @@ public final class InventoryChecks {
                 upper+=Math.min(urgentDemand,Planner.available(before,item));
             }
             check(plans.recommended().urgentUnits()==upper);
+            // Lower tiers must never receive stock while higher tiers remain unfilled.
+            // When enough stock exists for a fairness share, every request in that tier receives it.
+            for(String item:List.of("blanket","jacket")){
+                int budget=Planner.available(before,item);
+                for(int risk=3;risk>=1;risk--){
+                    final int tier=risk;
+                    var group=before.requests().entrySet().stream()
+                        .filter(e->item.equals(e.getValue().item()) && e.getValue().risk()==tier && Planner.gap(e.getValue())>0).toList();
+                    if(group.isEmpty())continue;
+                    int demand=group.stream().mapToInt(e->Planner.gap(e.getValue())).sum();
+                    int allocated=Math.min(budget,demand);
+                    int floor=allocated>=group.size()?Math.max(1,allocated/group.size()/2):0;
+                    int actual=0;
+                    for(var e:group){
+                        int units=plans.recommended().lines().stream().filter(l->l.request().equals(e.getKey())).mapToInt(Planner.Line::quantity).sum();
+                        check(units>=Math.min(floor,Planner.gap(e.getValue())));
+                        actual+=units;
+                    }
+                    check(actual==allocated);
+                    budget-=allocated;
+                }
+            }
             int delta=plans.recommended().urgentUnits()-plans.first().urgentUnits();
             if(delta>0)more++;
             if(delta<0)less++;
