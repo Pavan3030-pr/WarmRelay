@@ -19,6 +19,8 @@ public final class Demo {
         final Memory store=new Memory();
         final Api api=new Api(store);
         volatile long seen=now();
+        volatile boolean touched;
+        volatile String client="";
         Desk(){
             var ops=new Operations(store);
             var desk=new Actor("desk",Role.COORDINATOR);
@@ -41,6 +43,33 @@ public final class Demo {
                     new Operations(store).execute(new Actor("scheduler",Role.COORDINATOR),"expiry__"+e.getKey(),new Command("expire",e.getKey(),"","",0));
             }
         }
+    }
+    static final int PER_CLIENT=10, MAX_DESKS=180, UNUSED_TTL=120, IDLE_TTL=1800;
+    /** Evicts only desks that are idle or belong to the same client, so one caller cannot lock out the rest. */
+    static String admit(String client){
+        synchronized(desks){
+            long t=now();
+            desks.values().removeIf(d->t-d.seen>IDLE_TTL||(!d.touched&&t-d.seen>UNUSED_TTL));
+            var mine=desks.entrySet().stream().filter(e->e.getValue().client.equals(client))
+                .sorted(Comparator.comparingLong(e->e.getValue().seen)).toList();
+            for(int i=0;i<=mine.size()-PER_CLIENT;i++)desks.remove(mine.get(i).getKey());
+            if(desks.size()>=MAX_DESKS){
+                var spare=desks.entrySet().stream().filter(e->!e.getValue().touched)
+                    .min(Comparator.comparingLong(e->e.getValue().seen));
+                if(spare.isEmpty())return null;
+                desks.remove(spare.get().getKey());
+            }
+            String key=UUID.randomUUID().toString();
+            var desk=new Desk();
+            desk.client=client;
+            desks.put(key,desk);
+            return key;
+        }
+    }
+    static String client(HttpExchange x){
+        String forwarded=x.getRequestHeaders().getFirst("X-Forwarded-For");
+        if(forwarded!=null&&!forwarded.isBlank())return forwarded.split(",")[0].strip();
+        return x.getRemoteAddress().getAddress().getHostAddress();
     }
     static void write(HttpExchange x,int status,String type,byte[] bytes)throws Exception{
         x.getResponseHeaders().set("Content-Type",type);
@@ -79,17 +108,14 @@ public final class Demo {
         String site=request.getFirst("Sec-Fetch-Site");
         if(site!=null&&!site.equals("same-origin")){fail(x,403,"Use the demo page");return;}
         if(path.equals("/api/v1/session")&&method.equals("POST")&&"start".equals(request.getFirst("X-Rehearsal"))){
-            synchronized(desks){
-                if(desks.size()>=180){fail(x,429,"All demo desks are busy. Try again later.");return;}
-                String key=UUID.randomUUID().toString();
-                desks.put(key,new Desk());
-                json(x,201,Map.of("key",key));
-            }
+            String key=admit(client(x));
+            if(key==null){fail(x,429,"All demo desks are busy. Try again later.");return;}
+            json(x,201,Map.of("key",key));
             return;
         }
         String token=request.getFirst("X-Rehearsal");
         Desk d=token==null?null:desks.get(token);
-        if(d==null||now()-d.seen>1800){fail(x,401,"Demo expired. Start a fresh demo.");return;}
+        if(d==null||now()-d.seen>IDLE_TTL){fail(x,401,"Demo expired. Start a fresh demo.");return;}
         Actor actor=switch(Objects.toString(request.getFirst("X-Demo-Role"),"")){
             case "COORDINATOR" -> new Actor("desk",Role.COORDINATOR);
             case "SHELTER" -> new Actor("north",Role.SHELTER);
@@ -101,7 +127,7 @@ public final class Demo {
         if(body.length>2048){fail(x,413,"Request too large");return;}
         Api.Response response;
         synchronized(d){
-            d.seen=now();
+            d.seen=now();d.touched=true;
             if(method.equals("POST")&&path.equals("/api/v1/reset")){
                 desks.remove(token);json(x,200,Map.of("reset",1));return;
             }
@@ -122,7 +148,7 @@ public final class Demo {
             }
         }
         var scheduler=Executors.newScheduledThreadPool(2);
-        scheduler.scheduleWithFixedDelay(()->desks.values().removeIf(d->now()-d.seen>1800),1,1,TimeUnit.MINUTES);
+        scheduler.scheduleWithFixedDelay(()->desks.values().removeIf(d->now()-d.seen>IDLE_TTL||(!d.touched&&now()-d.seen>UNUSED_TTL)),1,1,TimeUnit.MINUTES);
         scheduler.scheduleWithFixedDelay(()->forecast=forecast.refresh(now()),0,1,TimeUnit.HOURS);
         var server=HttpServer.create(new InetSocketAddress("0.0.0.0",Integer.parseInt(System.getenv().getOrDefault("PORT","8080"))),64);
         server.createContext("/",x->{

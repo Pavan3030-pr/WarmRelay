@@ -21,7 +21,7 @@ Vercel serves the landing page independently. The free Render API may need a mom
 
 [Review the automated delivery checks](web/rehearsal.spec.js)
 
-Each session has a separate in-memory ledger with a cap of 200 revisions. Idle desks expire after 30 minutes. Automatic refresh keeps an open, visible desk active. A service restart clears the ledgers. The hosted demo checks expiry on requests and shares an hourly regional forecast. Manual forecast refresh is for local and staff deployments.
+Each session has a separate in-memory ledger with a cap of 200 revisions. One client can hold at most 10 desks; a flooding client only recycles its own, so other visitors are never locked out. Idle desks expire after 30 minutes. Automatic refresh keeps an open, visible desk active. A service restart clears the ledgers. The hosted demo checks expiry on requests and shares an hourly regional forecast. Manual forecast refresh is for local and staff deployments.
 
 ## What does prioritisation change?
 
@@ -152,6 +152,10 @@ The rehearsal job builds a separate client with VITE_REHEARSAL enabled. It check
 - `mvn verify` checks Lambda payload handling. Set LOCAL_DYNAMO=true with DynamoDB Local listening on port 8000 to include persistence and concurrent claim checks.
 - From web, `npm run build` type-checks and bundles the client. After running the Java checks, stop any local servers and run `npm test` with Google Chrome installed for the seven browser scenarios covering dispatch, multi-zone planning, capacity, connection recovery, keyboard navigation, draft recovery and map outages.
 - GitHub Actions runs the above on pushes and pull requests. Cloud integration tests use synthetic authorizer claims and DynamoDB Local. Live Cognito sign-in, IAM and AWS latency need a deployed stack.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
 
 ## Attribution
 
