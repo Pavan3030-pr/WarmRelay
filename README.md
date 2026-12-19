@@ -160,3 +160,8 @@ MIT. See [LICENSE](LICENSE).
 ## Attribution
 
 Built for Winter Hacks (Blanket Run). OpenAI Codex assisted with design, implementation, tests and documentation.
+
+
+### Security acceptance evidence
+
+CI [run 85](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50453095951), including the post-deployment rerun, verified eight local browser tests and seven live browser tests, authorization, isolation, recovery, 60,000 randomized operations and 100-contender reservation and claim races. The frontend dependency audit reported zero vulnerabilities. The disposable demo enforces 120 requests per minute per desk; the load-limit test runs only in isolated CI to avoid production disruption. Render and Vercel were verified at commit `5e01b40`. These checks are not a comprehensive vulnerability scan or penetration test. The public demo uses disposable in-memory data and selectable demo roles; operational Cognito/DynamoDB infrastructure has not been deployed. Infrastructure-level DDoS protection and independent security assessment remain outside the verified scope.
