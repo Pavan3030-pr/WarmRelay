@@ -32,6 +32,10 @@ The [organiser’s First Commit recap](https://www.wemakedevs.org/blogs/first-co
 - **1:50** Compare high-exposure coverage and transfer counts over 1,000 simulated scenarios.
 - **1:59** Open the demo or inspect the source.
 
+## Current allocation benchmark
+
+The recorded walkthrough contains the earlier 1,000-scenario benchmark. The current source was tested over 10,000 seeded scenarios: 5,735,565 of 6,676,845 high-exposure units allocated (85.90%), with zero scenarios below arrival order on that metric. Single-centre preference reduced proposed transfers from 93,262 to 85,101 without reducing coverage. See [CI evidence](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50449083098). These are synthetic allocations, not observed field outcomes. Lower-risk requests may wait during shortages.
+
 ## Test boundaries
 
 The 12-worker dashboard test measures Java service logic and JSON serialization on a single seeded desk. It excludes network time, browser rendering, cold starts and cloud storage. For a reproducible run use the command in the README and inspect the CI log for median and 95th-percentile times. The browser suite checks the live origin separately and never load-tests the free service.
