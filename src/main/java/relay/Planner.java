@@ -89,7 +89,7 @@ public final class Planner {
                     // Within that choice retain nearest-centre routing and stable ties.
                     final int needed=count;
                     String z=pool.keySet().stream().min(Comparator
-                        .comparingInt((String p)->pool.get(p)>=needed?0:1)
+                        .comparingInt((String p)->!smart || pool.get(p)>=needed?0:1)
                         .thenComparingDouble(p->km(r.zone(),p)).thenComparing(p->p)).orElseThrow();
                     int n=Math.min(count,pool.get(z));
                     double d=km(z,r.zone());
