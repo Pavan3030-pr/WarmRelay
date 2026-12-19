@@ -50,7 +50,8 @@ public final class Planner {
             var needs=s.requests();
             Comparator<String> order=Comparator.comparingLong(id->Long.parseLong(id.substring(1)));
             boolean smart=mode.equals("Priority");
-            if(smart) order=Comparator.<String>comparingInt(id->-score(needs.get(id),cold,now)).thenComparing(order);
+            if(smart) order=Comparator.<String>comparingInt(id->-needs.get(id).risk())
+                .thenComparingInt(id->-score(needs.get(id),cold,now)).thenComparing(order);
             if(mode.equals("Largest gap")) order=Comparator.<String>comparingInt(id->-gap(needs.get(id))).thenComparing(order);
             ids.sort(order);
             Map<String,Integer> pool=new TreeMap<>(),amount=new LinkedHashMap<>();
@@ -59,10 +60,24 @@ public final class Planner {
                 if(stock!=null && stock.available()>0)pool.put(z,stock.available());
             }
             int remaining=available(s,item);
-            int floor=smart && remaining>=ids.size()?Math.max(1,remaining/ids.size()/2):0;
-            for(String id:ids){
-                int share=Math.min(floor,gap(needs.get(id)));
-                amount.put(id,share);remaining-=share;
+            // Reserve fairness shares within each exposure tier, never at the expense
+            // of a higher tier. Allocate the remainder by deadline-weighted score.
+            for(String id:ids)amount.put(id,0);
+            if(smart){
+                int budget=remaining;
+                for(int risk=3;risk>=1;risk--){
+                    final int tier=risk;
+                    var group=ids.stream().filter(id->needs.get(id).risk()==tier).toList();
+                    if(group.isEmpty())continue;
+                    int demand=group.stream().mapToInt(id->gap(needs.get(id))).sum();
+                    int tierBudget=Math.min(budget,demand);
+                    int floor=tierBudget>=group.size()?Math.max(1,tierBudget/group.size()/2):0;
+                    for(String id:group){
+                        int share=Math.min(floor,gap(needs.get(id)));
+                        amount.put(id,share);remaining-=share;
+                    }
+                    budget-=tierBudget;
+                }
             }
             for(String id:ids) {
                 var r=needs.get(id);
