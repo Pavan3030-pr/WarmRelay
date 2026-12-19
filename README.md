@@ -25,17 +25,17 @@ Each session has a separate in-memory ledger with a cap of 200 revisions. One cl
 
 ## What does prioritisation change?
 
-The exposure-first planner prioritises higher risk tiers before lower tiers, with fairness shares within each tier and deadline-weighted scoring. In 10,000 synthetic scenarios it allocated 85.90% of high-exposure demand, compared with 67.48% for arrival order. It achieved the feasible high-exposure upper bound in every scenario. The trade-off is that lower-risk requests may wait and more transfers may be required.
+The exposure-first planner prioritises higher risk tiers before lower tiers, with fairness shares within each tier and deadline-weighted scoring. In 10,000 synthetic scenarios it allocated 85.90% of high-exposure demand, compared with 67.48% for arrival order. It achieved the feasible high-exposure upper bound in every scenario. The trade-off is that lower-risk requests may wait and some pickups may travel farther to avoid splitting requests.
 
 | Strategy | High-exposure units allocated out of 6,676,845 | Requests receiving at least one unit | Transfers |
 | --- | ---: | ---: | ---: |
-| Priority | 5,735,565 | 66,691 | 93,262 |
+| Priority | 5,735,565 | 66,691 | 85,101 |
 | Arrival order | 4,505,296 | 60,156 | 86,726 |
 | Largest gap | 4,501,543 | 53,292 | 79,858 |
 
 Priority covered more high-exposure units in 4,721 scenarios, tied in 5,279 and covered fewer in none. These are proposed allocations, not completed trips or people helped. The hosted backend is released independently and may still run the previous policy.
 
-Reproduce with `sh check.sh` on Java 21. [InventoryChecks](src/test/java/relay/InventoryChecks.java) uses seed 17, two supply types, six zones and 16 random operations per scenario without live weather. It checks the feasible high-exposure bound, stock conservation, approval retries and release reconciliation. [Benchmark CI evidence](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50448597658/job/155661339836). Field validation and transfer minimisation remain future work.
+Reproduce with `sh check.sh` on Java 21. [InventoryChecks](src/test/java/relay/InventoryChecks.java) uses seed 17, two supply types, six zones and 16 random operations per scenario without live weather. It checks the feasible high-exposure bound, stock conservation, approval retries and release reconciliation. [Benchmark CI evidence](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50448597658/job/155661339836). Single-centre preference reduced proposed transfers from 93,262 to 85,101 (8.75%) without changing coverage or requests reached. [Optimized benchmark evidence](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50449083098/job/155662887738). Field validation and global route optimization remain future work.
 
 ## Architecture
 
