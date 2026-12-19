@@ -383,12 +383,12 @@ test('capture current product and role screenshots',async({page},testInfo)=>{
   await page.setViewportSize({width:1440,height:1000})
   await page.goto('/')
   await expect(page.getByRole('region',{name:'Put the highest exposure first.'})).toBeVisible()
-  await testInfo.attach('landing-desktop',{body:await page.screenshot({fullPage:true,animations:'disabled'}),contentType:'image/png'})
+  await testInfo.attach('landing-desktop',{body:await page.screenshot({path:process.env.PUBLISH_SCREENSHOTS?'../docs/current-home.png':undefined,fullPage:true,animations:'disabled'}),contentType:'image/png'})
   await page.goto('/#desk')
   for(const [role,title] of [['COORDINATOR','Operations desk'],['SHELTER','Shelter requests'],['VOLUNTEER','Delivery board']]){
     await page.getByLabel('Demo role').selectOption(role)
     await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible({timeout:100000})
     await page.setViewportSize({width:role==='VOLUNTEER'?375:1440,height:900})
-    await testInfo.attach(role.toLowerCase(),{body:await page.screenshot({fullPage:true,animations:'disabled'}),contentType:'image/png'})
+    await testInfo.attach(role.toLowerCase(),{body:await page.screenshot({path:process.env.PUBLISH_SCREENSHOTS?'../docs/current-'+role.toLowerCase()+'.png':undefined,fullPage:true,animations:'disabled'}),contentType:'image/png'})
   }
 })
