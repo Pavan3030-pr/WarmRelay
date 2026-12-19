@@ -14,7 +14,7 @@ public final class InventoryChecks {
         var desk = new Actor("desk", Role.COORDINATOR);
         int[] high = new int[3], reached = new int[3], transfers = new int[3];
         int totalHigh=0, more=0, less=0;
-        for (int trial = 0; trial < 1000; trial++) {
+        for (int trial = 0; trial < 10000; trial++) {
             var db = new Memory();
             var ops = new Operations(db);
             int expected = 0;
@@ -35,6 +35,13 @@ public final class InventoryChecks {
             var before = db.read();
             var plans = Planner.compare(before, now());
             totalHigh+=before.requests().values().stream().filter(r->r.risk()==3).mapToInt(Need::required).sum();
+            int upper=0;
+            for(String item:List.of("blanket","jacket")){
+                int urgentDemand=before.requests().values().stream()
+                    .filter(r->r.risk()==3 && item.equals(r.item())).mapToInt(Planner::gap).sum();
+                upper+=Math.min(urgentDemand,Planner.available(before,item));
+            }
+            check(plans.recommended().urgentUnits()==upper);
             int delta=plans.recommended().urgentUnits()-plans.first().urgentUnits();
             if(delta>0)more++;
             if(delta<0)less++;
@@ -68,9 +75,9 @@ public final class InventoryChecks {
             check(db.read().requests().equals(before.requests()));
         }
         System.out.printf("High-exposure demand %d. Priority vs arrival order: %d higher, %d equal, %d lower%n",
-            totalHigh,more,1000-more-less,less);
+            totalHigh,more,10000-more-less,less);
         for(int i=0;i<3;i++)System.out.printf("%s | high-exposure units %d | requests reached %d | transfers %d%n",
             List.of("Priority","Arrival order","Largest gap").get(i),high[i],reached[i],transfers[i]);
-        System.out.println("PASS: 1000 seeded allocation scenarios, approval retries and release reconciliation");
+        System.out.println("PASS: 10000 seeded allocation scenarios, approval retries and release reconciliation");
     }
 }
