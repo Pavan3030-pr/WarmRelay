@@ -289,7 +289,7 @@ test('recover a delivery through reassignment, partial receipt and physical retu
   await button('Claim').first().click()
   await button('Pick up').click()
   await expect(button('Confirm delivery')).toBeVisible()
-  await page.getByText('Record partial delivery',{exact:true}).click()
+  await page.locator('summary').filter({hasText:'Record partial delivery'}).click()
   await page.getByLabel(/Record partial delivery quantity/).fill('1')
   await button('Record partial delivery').click()
   await expect(page.getByRole('status')).toContainText('Partial delivery recorded')
