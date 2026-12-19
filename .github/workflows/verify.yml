@@ -32,7 +32,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - uses: aws-actions/setup-sam@v2
+      - uses: aws-actions/setup-sam@v3
       - run: sam validate --lint --region ap-south-1 && sam build --no-cached
       - name: Verify packaged Java handler
         run: |
