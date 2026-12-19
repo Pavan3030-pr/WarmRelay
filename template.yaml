@@ -8,6 +8,11 @@ Resources:
     UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
       AttributeDefinitions:
         - AttributeName: pk
           AttributeType: S
@@ -52,6 +57,11 @@ Resources:
               issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${Pool}'
               audience: [!Ref Client]
             AuthorizationScopes: [aws.cognito.signin.user.admin]
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    Properties:
+      RetentionInDays: 30
   ApiFunction:
     Type: AWS::Serverless::Function
     Metadata:
@@ -62,6 +72,8 @@ Resources:
       Runtime: java21
       MemorySize: 768
       Timeout: 20
+      LoggingConfig:
+        LogGroup: !Ref ApiLogs
       Environment:
         Variables:
           TABLE_NAME: !Ref Ledger
