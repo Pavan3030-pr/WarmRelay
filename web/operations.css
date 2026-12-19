@@ -229,3 +229,12 @@ body:has(dialog[open]){overflow:hidden}
 .impact-evidence p{grid-column:1/-1}
 @media(max-width:800px){.front > .impact{grid-template-columns:1fr}.impact-evidence{gap:12px}}
 @media(max-width:420px){.impact-evidence{grid-template-columns:1fr}.impact-evidence>div{display:grid;grid-template-columns:100px 1fr;align-items:center;gap:12px}.impact-evidence span{margin:0}}
+
+.workspace-context{max-width:75ch;margin:4px 0 22px;line-height:1.65;color:#514752}
+.workspace-context span{display:block;font-size:12px;color:#625c61;margin-top:5px;font-variant-numeric:tabular-nums}
+.shell aside progress{width:100%;height:10px;accent-color:var(--ink)}
+.shell .scroll{border:1px solid var(--line);border-radius:8px;background:#fffbf3}
+.shell .scroll th{white-space:nowrap}
+.shell .scroll tbody tr:hover{background:#f4eee4}
+.shell .release:focus-visible{outline-offset:3px}
+@media(max-width:600px){.workspace-context{margin-bottom:16px;font-size:14px}.shell .scroll th,.shell .scroll td{padding:10px}}
