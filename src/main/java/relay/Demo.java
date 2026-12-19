@@ -75,8 +75,8 @@ public final class Demo {
         }
     }
     static String client(HttpExchange x){
-        String forwarded=x.getRequestHeaders().getFirst("X-Forwarded-For");
-        if(forwarded!=null&&!forwarded.isBlank())return forwarded.split(",")[0].strip();
+        // Forwarding headers are not authenticated by this server. Use the transport peer.
+        // Behind a shared proxy this deliberately applies a shared admission quota.
         return x.getRemoteAddress().getAddress().getHostAddress();
     }
     static void write(HttpExchange x,int status,String type,byte[] bytes)throws Exception{
