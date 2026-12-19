@@ -20,6 +20,12 @@ public final class Demo {
         final Api api=new Api(store);
         volatile long seen=now();
         volatile boolean touched;
+        long windowStart=now();
+        int requestsInWindow;
+        boolean allow(long time){
+            if(time-windowStart>=60){windowStart=time;requestsInWindow=0;}
+            return requestsInWindow++<120;
+        }
         volatile String client="";
         Desk(){
             var ops=new Operations(store);
@@ -102,6 +108,7 @@ public final class Demo {
             write(x,200,path.endsWith(".js")?"text/javascript":path.endsWith(".css")?"text/css":"text/html; charset=utf-8",files.get(path));return;
         }
         if(path.equals("/api/v1/health")){
+            if(!method.equals("GET")){h.set("Allow","GET");fail(x,405,"Method not allowed");return;}
             json(x,200,Map.of("status","up","runtime",System.getProperty("java.runtime.name"),"vendor",System.getProperty("java.vendor")));return;
         }
         var request=x.getRequestHeaders();
@@ -127,6 +134,8 @@ public final class Demo {
         if(body.length>2048){fail(x,413,"Request too large");return;}
         Api.Response response;
         synchronized(d){
+            if(desks.get(token)!=d){fail(x,401,"Demo expired. Start a fresh demo.");return;}
+            if(!d.allow(now())){h.set("Retry-After","60");fail(x,429,"Desk request limit reached. Try again shortly.");return;}
             d.seen=now();d.touched=true;
             if(method.equals("POST")&&path.equals("/api/v1/reset")){
                 desks.remove(token);json(x,200,Map.of("reset",1));return;
