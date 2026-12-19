@@ -60,7 +60,7 @@ The hosted demo uses the AWS open-source Java distribution. The optional AWS sta
 
 ## Product tour
 
-[![WarmRelay home and sample delivery](docs/home.png)](docs/home.png)
+[![WarmRelay home and sample delivery](docs/current-home.png)](docs/current-home.png)
 
 | Allocation review | Stock ledger |
 | --- | --- |
@@ -168,4 +168,8 @@ CI [run 85](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50453095951),
 
 ### Interface acceptance evidence
 
-[CI run 96](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50456292495) verifies commit `5d31f14`: all four jobs passed, with 12 local browser tests passing (1 skipped) and 10 live browser tests passing (2 skipped). Local automated axe-core WCAG 2.0/2.1 A/AA checks are included; this is not a manual accessibility certification. Responsive and keyboard checks cover the landing page and role workspaces. The browser suite captures current landing and role screenshots; the screenshot overview was visually reviewed without obvious layout defects. Existing embedded images are historical illustrations; the latest verified capture is available in the [CI #97 dispatch-review artifact](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50456565773/artifacts/17296418411) (temporary GitHub artifact retention). All four jobs in [CI #97](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50456565773) passed after retrying an external Maven HTTP 429 failure. Permanent replacement of embedded images remains pending.
+[CI run 96](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50456292495) verifies commit `5d31f14`: all four jobs passed, with 12 local browser tests passing (1 skipped) and 10 live browser tests passing (2 skipped). Local automated axe-core WCAG 2.0/2.1 A/AA checks are included; this is not a manual accessibility certification. Responsive and keyboard checks cover the landing page and role workspaces. The browser suite captures current landing and role screenshots; the screenshot overview was visually reviewed without obvious layout defects. The current landing and role screenshots are permanently stored in the repository; other detailed workflow illustrations are historical; the latest verified capture is available in the [CI #97 dispatch-review artifact](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50456565773/artifacts/17296418411) (temporary GitHub artifact retention). All four jobs in [CI #97](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50456565773) passed after retrying an external Maven HTTP 429 failure. The [screenshot publishing workflow](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50457917664) and [CI #100](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50457917688) passed. Current production captures:
+
+| Coordinator | Shelter | Volunteer (mobile) |
+| --- | --- | --- |
+| [![Coordinator desk](docs/current-coordinator.png)](docs/current-coordinator.png) | [![Shelter workspace](docs/current-shelter.png)](docs/current-shelter.png) | [![Volunteer board](docs/current-volunteer.png)](docs/current-volunteer.png) |
