@@ -25,17 +25,17 @@ Each session has a separate in-memory ledger with a cap of 200 revisions. One cl
 
 ## What does prioritisation change?
 
-In 1,000 synthetic scenarios with the same supplies and requests for each strategy, priority allocated 80.0% of high-exposure demand, compared with 69.1% for arrival order. It also required more transfers. All three methods allocated the same total stock.
+The exposure-first planner prioritises higher risk tiers before lower tiers, with fairness shares within each tier and deadline-weighted scoring. In 10,000 synthetic scenarios it allocated 85.90% of high-exposure demand, compared with 67.48% for arrival order. It achieved the feasible high-exposure upper bound in every scenario. The trade-off is that lower-risk requests may wait and more transfers may be required.
 
-| Strategy | High-exposure units allocated out of 677,527 | Requests receiving at least one unit | Transfers |
+| Strategy | High-exposure units allocated out of 6,676,845 | Requests receiving at least one unit | Transfers |
 | --- | ---: | ---: | ---: |
-| Priority | 542,141 | 7,960 | 10,647 |
-| Arrival order | 468,461 | 6,058 | 8,740 |
-| Largest gap | 462,282 | 5,350 | 8,038 |
+| Priority | 5,735,565 | 66,691 | 93,262 |
+| Arrival order | 4,505,296 | 60,156 | 86,726 |
+| Largest gap | 4,501,543 | 53,292 | 79,858 |
 
-Priority covered more high-exposure units than arrival order in 417 scenarios, tied in 459 and covered fewer in 124. The allocation screen flags a better high-exposure alternative and lets the coordinator reserve manually. The comparison counts proposed transfers, not completed trips or people helped.
+Priority covered more high-exposure units in 4,721 scenarios, tied in 5,279 and covered fewer in none. These are proposed allocations, not completed trips or people helped. The hosted backend is released independently and may still run the previous policy.
 
-Reproduce with `sh check.sh` on Java 21. [InventoryChecks](src/test/java/relay/InventoryChecks.java) uses seed 17, two supply types, six zones and 16 random operations per scenario without live weather. The test recalculates coverage from individual transfers and checks stock conservation after approval and release. Field validation is still needed.
+Reproduce with `sh check.sh` on Java 21. [InventoryChecks](src/test/java/relay/InventoryChecks.java) uses seed 17, two supply types, six zones and 16 random operations per scenario without live weather. It checks the feasible high-exposure bound, stock conservation, approval retries and release reconciliation. [Benchmark CI evidence](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50448597658/job/155661339836). Field validation and transfer minimisation remain future work.
 
 ## Architecture
 
