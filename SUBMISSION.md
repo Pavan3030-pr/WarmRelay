@@ -14,11 +14,15 @@ The coordinator can approve the plan or reserve supplies manually. Volunteers cl
 
 In the demo, a second donation of 12 blankets closes the gap. After three deliveries, Night Haven has 12 and River House has 16. The browser test checks each handoff against the backend and confirms that no stock is left in transit.
 
-Across 1,000 synthetic scenarios, priority allocated 80.0% of high-exposure demand against 69.1% for arrival order, at the cost of more transfers. In 124 scenarios arrival order covered more high-exposure units. WarmRelay flags such tradeoffs before approval and lets the coordinator reserve manually. These figures measure planned allocation, not field outcomes.
+Across 10,000 seeded synthetic scenarios, the exposure-first planner allocated 85.90% of high-exposure demand against 67.48% for arrival order. It improved coverage in 4,721 scenarios, tied in 5,279 and lost in none, achieving the feasible high-exposure bound in every tested scenario. It proposed 85,101 transfers compared with 86,726 for arrival order. Lower-risk requests may wait, and the single-centre preference may increase travel distance. These figures measure planned allocation, not field outcomes.
 
 ## Where AWS fits
 
 Amazon Corretto 21 runs the Java service on Render. AWS SAM defines the separate Lambda, API Gateway, Cognito and DynamoDB deployment. Automated tests exercise the AWS SDK against DynamoDB Local, including 100 drivers racing to claim one assignment. The public React demo on Vercel uses temporary practice sessions and simulated roles. No real shelter records or live AWS cloud deployment are used.
+
+## Verification and walkthrough
+
+[Watch the walkthrough](https://warmrelay.vercel.app/demo.html) (recorded before the latest interface improvements) or explore the current live desk. [CI #106](https://github.com/Pavan3030-pr/WarmRelay/actions/runs/50461860893) passed all four jobs, including 13 local and 10 live browser tests after deployment. Java checks cover 60,000 randomized operations, 10,000 allocation scenarios and concurrent reservations and claims. Coordinators can reassign claimed jobs and reconcile physically returned stock; volunteers can record partial delivery. [Current screenshots](README.md#product-tour) and [security review](SECURITY-REVIEW.md) document the verified scope and limitations. The public demo is not a production relief service.
 
 ## Credits
 
