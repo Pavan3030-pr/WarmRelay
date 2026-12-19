@@ -67,7 +67,7 @@ public final class Api {
                 && fields.put(key,decode(parts[1]))==null,400,"Unknown or duplicate field");
         }
         String id=fields.getOrDefault("id","");
-        if (Set.of("claim","cancel","pickup","deliver","resize","reserve").contains(action))
+        if (Set.of("claim","cancel","pickup","deliver","resize","reserve","reopen","return","partial").contains(action))
             require(id.matches("[RA][1-9][0-9]{0,15}"),400,"Invalid record ID");
         return new Command(action,id,fields.getOrDefault("item",""),fields.getOrDefault("shelter",""),
             Integer.parseInt(fields.getOrDefault("quantity","0")),fields.getOrDefault("centre","central"),
