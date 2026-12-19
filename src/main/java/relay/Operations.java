@@ -190,7 +190,7 @@ public final class Operations {
                 jobs.put("A"+rev,new Job(id,n,Status.OPEN,"",c.centre,clock+3600));
                 id = "A"+rev;
             }
-            case "claim","pickup","deliver","cancel","expire" -> {
+            case "claim","pickup","deliver","cancel","expire","reopen" -> {
                 Job j = find(jobs,id);
                 Need r = find(needs,j.request);
                 String slot=Planner.key(j.centre,r.item);
@@ -206,6 +206,11 @@ public final class Operations {
                     require(limit >= busy+n,409,"Register or free up carrying capacity");
                     driver = a.id;
                     status = Status.CLAIMED;
+                } else if (c.action.equals("reopen")) {
+                    allow(a,Role.COORDINATOR);
+                    require(j.status==Status.CLAIMED,409,"Only an uncollected claimed assignment can be reopened");
+                    driver="";
+                    status=Status.OPEN;
                 } else if (c.action.equals("cancel") || c.action.equals("expire")) {
                     if(c.action.equals("expire"))require(a.id.equals("scheduler") && j.status==Status.OPEN && clock>=j.expires,409,"No longer expirable");
                     require(a.role == Role.COORDINATOR || (a.role == Role.VOLUNTEER && driver.equals(a.id)),403,"Wrong owner");
@@ -227,7 +232,7 @@ public final class Operations {
                         status = Status.DELIVERED;
                     }
                 }
-                jobs.put(id,new Job(j.request,n,status,driver,j.centre,j.expires));
+                jobs.put(id,new Job(j.request,n,status,driver,j.centre,c.action.equals("reopen")?clock+3600:j.expires));
             }
             default -> throw new Failure(404,"Unknown operation");
         }
