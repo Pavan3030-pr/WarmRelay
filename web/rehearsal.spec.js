@@ -382,3 +382,18 @@ test('capture current product and role screenshots',async({page},testInfo)=>{
     await testInfo.attach(role.toLowerCase(),{body:await page.screenshot({path:process.env.PUBLISH_SCREENSHOTS?'../docs/current-'+role.toLowerCase()+'.png':undefined,fullPage:true,animations:'disabled'}),contentType:'image/png'})
   }
 })
+
+
+test('untrusted forwarding headers cannot bypass local desk admission quota',async({request})=>{
+  test.skip(process.env.LIVE==='yes','Avoid evicting other users on shared production proxy')
+  const keys=[]
+  for(let i=0;i<11;i++){
+    const response=await request.post('/api/v1/session',{headers:{'X-Rehearsal':'start','X-Forwarded-For':'192.0.2.'+(i+1)}})
+    expect(response.status()).toBe(201)
+    keys.push((await response.json()).key)
+  }
+  const headers=key=>({'X-Rehearsal':key,'X-Demo-Role':'COORDINATOR'})
+  expect((await request.get('/api/v1/dashboard',{headers:headers(keys[0])})).status()).toBe(401)
+  expect((await request.get('/api/v1/dashboard',{headers:headers(keys[10])})).status()).toBe(200)
+  for(const key of keys.slice(1))await request.post('/api/v1/reset',{headers:headers(key)})
+})
