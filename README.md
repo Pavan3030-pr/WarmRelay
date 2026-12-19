@@ -109,7 +109,7 @@ A local timer checks every minute. The SAM schedule runs every five minutes when
 
 ## Consistency model
 
-Every write produces a new candidate state. A conditional DynamoDB transaction succeeds only if the previous revision still matches. A losing writer re-reads the latest state and validates the operation again. One transaction includes the stock movement, outstanding demand, delivery status, audit event and caller-scoped retry receipt. Claiming a job never reserves stock a second time.
+Every write produces a new candidate state. Retry receipts expire after seven days through DynamoDB TTL, which keeps the ledger scan bounded. Audit events are never expired. A conditional DynamoDB transaction succeeds only if the previous revision still matches. A losing writer re-reads the latest state and validates the operation again. One transaction includes the stock movement, outstanding demand, delivery status, audit event and caller-scoped retry receipt. Claiming a job never reserves stock a second time.
 
 - Received = available + reserved + in transit + delivered.
 - A shelter cannot reduce demand below committed plus delivered quantities.
