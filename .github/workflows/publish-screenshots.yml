@@ -1,0 +1,36 @@
+name: Publish product screenshots
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-screenshots.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: publish-product-screenshots
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Capture production screenshots
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts
+          LIVE=yes PUBLISH_SCREENSHOTS=yes npx --no-install playwright test --config=rehearsal.config.js --grep 'capture current product and role screenshots'
+      - name: Publish verified images
+        run: |
+          for image in home coordinator shelter volunteer; do
+            test -s "docs/current-$image.png"
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/current-*.png
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh verified product screenshots"
+            git push origin HEAD:main
+          fi
