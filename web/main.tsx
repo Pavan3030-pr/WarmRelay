@@ -218,6 +218,7 @@ function Desk({role,switchRole}:{role:string,switchRole:(next:string)=>void}){
     <main>
       <small>DELHI &nbsp; / &nbsp; {data?.actor.role??'WORKSPACE'}</small>
       <div className="title"><h1>{title}</h1><button className="quiet" disabled={busy} onClick={()=>load()}>Refresh ↻</button></div>
+      {data&&<p className="workspace-context">{admin?({Dispatch:'Track urgent shelter demand and coordinate the next handoff.',Allocation:'Compare coverage, review proposed transfers and approve stock reservations.',Network:'Inspect collection zones, shelter demand and active transfers.',Stock:'Receive donations and reconcile available, reserved and delivered supplies.',Activity:'Review the recorded history of operational changes.'} as Record<string,string>)[pane]:driver?'Register carrying capacity, claim a delivery and confirm each physical handoff.':'Submit supply needs and track their allocation and delivery.'} <span>Last updated {time(stamp/1000)} IST.</span></p>}
       {offline&&<p role="alert">Updates paused. Showing data from {time(stamp/1000)} IST. Refresh to reconnect.</p>}{error&&<p role="alert">{error}</p>}<div role="status">{busy?(hosted&&!data?'Opening your practice desk. The server may take a minute to wake up.':'Updating…'):notice}</div>
       {!data&&busy&&<div className="skeleton" aria-hidden="true"><i/><i/><i/></div>}
       {data&&<div key={pane} className="view">
