@@ -190,7 +190,7 @@ public final class Operations {
                 jobs.put("A"+rev,new Job(id,n,Status.OPEN,"",c.centre,clock+3600));
                 id = "A"+rev;
             }
-            case "claim","pickup","deliver","cancel","expire","reopen" -> {
+            case "claim","pickup","deliver","cancel","expire","reopen","return" -> {
                 Job j = find(jobs,id);
                 Need r = find(needs,j.request);
                 String slot=Planner.key(j.centre,r.item);
@@ -206,6 +206,12 @@ public final class Operations {
                     require(limit >= busy+n,409,"Register or free up carrying capacity");
                     driver = a.id;
                     status = Status.CLAIMED;
+                } else if (c.action.equals("return")) {
+                    allow(a,Role.COORDINATOR);
+                    require(j.status==Status.IN_TRANSIT,409,"Only dispatched stock can be reconciled as returned");
+                    stock.put(slot,new Stock(s.received,s.available+n,s.reserved,s.transit-n,s.delivered));
+                    needs.put(j.request,new Need(r.owner,r.shelter,r.item,r.required,r.committed-n,r.delivered,r.zone,r.risk,r.deadline));
+                    status=Status.CANCELLED;
                 } else if (c.action.equals("reopen")) {
                     allow(a,Role.COORDINATOR);
                     require(j.status==Status.CLAIMED,409,"Only an uncollected claimed assignment can be reopened");
