@@ -339,3 +339,23 @@ test('oversized request body is rejected without mutating the desk',async({reque
   expect(after.ok()).toBeTruthy()
   expect((await after.json()).inventory).toEqual((await before.json()).inventory)
 })
+
+
+test('landing evidence and interactive delivery story fit desktop and mobile',async({page})=>{
+  for(const width of [320,375,768,1440]){
+    await page.setViewportSize({width,height:900})
+    await page.goto('/')
+    const evidence=page.getByRole('region',{name:'Put the highest exposure first.'})
+    await expect(evidence).toContainText('85.90%')
+    await expect(evidence).toContainText('67.48%')
+    await expect(evidence).toContainText('10,000')
+    await expect(evidence).toContainText('not measured field outcomes')
+    await page.getByRole('button',{name:'02 Reserve'}).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button',{name:'02 Reserve'})).toHaveAttribute('aria-pressed','true')
+    await expect(page.getByText('Eight set aside for tonight')).toBeVisible()
+    await page.getByRole('button',{name:'03 Deliver'}).click()
+    await expect(page.getByText('One volunteer takes the load')).toBeVisible()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+})
